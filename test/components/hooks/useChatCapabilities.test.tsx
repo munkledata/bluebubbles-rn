@@ -99,16 +99,26 @@ describe('useChatCapabilities', () => {
     expect(caps.currentLocationAvailable).toBe(false);
   });
 
-  it('turns each feature off when the server stops advertising it', async () => {
-    serverInfo({
-      ...EVERY_IMESSAGE_FLAG,
-      capabilities: { imessage: { helper: false, files: false, extended: false } },
-    });
+  it('turns the helper features off when the helper disconnects', async () => {
+    serverInfo({ capabilities: { imessage: { helper: false, files: false, extended: false } } });
 
     const caps = await capabilitiesFor(ONE_TO_ONE, header());
 
     expect(caps.imessageRepliesAvailable).toBe(false);
-    expect(caps.imessageEditsAvailable).toBe(true);
+    expect(caps.imessageEditsAvailable).toBe(false);
+    expect(caps.typingFeaturesAvailable).toBe(false);
+  });
+
+  it('keeps helper features but drops file sends while file staging is unusable', async () => {
+    serverInfo({ capabilities: { imessage: { helper: true, files: false, extended: false } } });
+
+    const caps = await capabilitiesFor(ONE_TO_ONE, header());
+
+    expect(caps.imessageRepliesAvailable).toBe(true);
+    expect(caps.imessageAttachmentFeaturesAvailable).toBe(false);
+    expect(caps.imessageVoiceAvailable).toBe(false);
+    expect(caps.contactCardAvailable).toBe(false);
+    expect(caps.currentLocationAvailable).toBe(false);
   });
 
   it('offers effects only when the one-to-one chat has exactly one other participant', async () => {

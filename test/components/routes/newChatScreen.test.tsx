@@ -374,6 +374,8 @@ function expectImageUriHost(tree: unknown, uri = PRIVATE_URI): void {
 }
 
 beforeEach(() => {
+  // Unanswered unless a test answers it, so a recipient's availability stays unknown.
+  mockCheckAvailability.mockReset().mockReturnValue(new Promise(() => undefined));
   mockNavigateWithoutPrompt.mockReset().mockImplementation((navigate) => navigate());
   clearForwardAttachmentHandoffs();
   resumeRealtimeDeliveries();
@@ -719,26 +721,6 @@ describe('NewChatScreen — Start adds to an existing conversation', () => {
     expect(mockReplace).toHaveBeenCalledWith(`/chat/${encodeURIComponent('any;+;chat-old')}`);
     expect(mockSend).not.toHaveBeenCalled();
     expect(mockCreateNewChat).not.toHaveBeenCalled();
-  });
-
-  it('creates as before when the server has no exact iMessage text route', async () => {
-    useSessionStore.setState({
-      serverInfo: ServerInfo.parse({
-        version: 'test',
-        capabilities: { imessage: { helper: true, files: false, extended: false } },
-      }),
-    });
-    mockCreateNewChat.mockResolvedValue('any;-;+15559999999');
-    mockFindChat.mockResolvedValue([existing('any;-;+15559999999')]);
-    await renderWithTheme(<NewChatScreen />);
-    await addRecipient('+15559999999');
-    await typeMessage('hello');
-    expect(screen.queryByText('Start sends your message to the existing conversation.')).toBeNull();
-
-    await pressStart();
-
-    await waitFor(() => expect(mockCreateNewChat).toHaveBeenCalledTimes(1));
-    expect(mockSend).not.toHaveBeenCalled();
   });
 
   it('stays with the message when the send is refused before it was queued', async () => {
@@ -2414,20 +2396,6 @@ describe('NewChatScreen — iMessage availability', () => {
     await waitFor(() => expect(mockCheckAvailability).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('button', { name: /on iMessage\)$/ })).toBeNull();
     expect(screen.queryByText(/isn’t on iMessage/)).toBeNull();
-  });
-
-  it('never looks up a recipient when the server lacks the lookup', async () => {
-    useSessionStore.setState({
-      serverInfo: ServerInfo.parse({
-        version: 'test',
-        capabilities: { imessage: { helper: true, files: false, extended: false } },
-      }),
-    });
-    await renderWithTheme(<NewChatScreen />);
-    await addRecipient(PRIVATE_ADDRESS);
-
-    await screen.findByRole('button', { name: /^Remove / });
-    expect(mockCheckAvailability).not.toHaveBeenCalled();
   });
 
   it('never looks up a recipient for an RCS message', async () => {

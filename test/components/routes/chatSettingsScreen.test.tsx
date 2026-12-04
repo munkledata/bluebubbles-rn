@@ -894,7 +894,7 @@ describe('ChatSettingsScreen reduced motion', () => {
 });
 
 describe('ChatSettingsScreen Apple group name removal', () => {
-  function configureGroup(flags: Record<string, boolean>): void {
+  function configureGroup(extended: boolean): void {
     mockGuid = GROUP_CHAT_GUID;
     mockChatStyle = 43;
     mockParticipantCount = 2;
@@ -903,14 +903,13 @@ describe('ChatSettingsScreen Apple group name removal', () => {
       serverInfo: {
         version: 'test',
         private_api: false,
-        ...flags,
-        capabilities: { imessage: { helper: true, files: false, extended: false } },
+        capabilities: { imessage: { helper: true, files: false, extended } },
       } as any,
     });
   }
 
-  it('hides Remove Name without its own switch', async () => {
-    configureGroup({});
+  it('hides Remove Name without the extended commands', async () => {
+    configureGroup(false);
     await renderWithTheme(<ChatSettingsScreen />);
 
     expect(screen.getByRole('button', { name: 'Rename in Apple Messages' })).toBeTruthy();
@@ -918,7 +917,7 @@ describe('ChatSettingsScreen Apple group name removal', () => {
   });
 
   it('hides Remove Name while the group has no Apple name', async () => {
-    configureGroup({ capabilities: { imessage: { helper: false, files: false, extended: true } } });
+    configureGroup(true);
     mockDisplayNameOverride = '';
     await renderWithTheme(<ChatSettingsScreen />);
 
@@ -926,7 +925,7 @@ describe('ChatSettingsScreen Apple group name removal', () => {
   });
 
   it('asks first, then sends one exact removal and nothing on Cancel', async () => {
-    configureGroup({ capabilities: { imessage: { helper: false, files: false, extended: true } } });
+    configureGroup(true);
     await renderWithTheme(<ChatSettingsScreen />);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Remove Name' }));
@@ -954,7 +953,7 @@ describe('ChatSettingsScreen Apple group name removal', () => {
     [{ status: 'rejected', tempGuid: 'temp-reject2' }, 'Group Name Not Removed'],
     [{ status: 'outcome-unknown', tempGuid: 'temp-unknown2' }, 'Name Removal Not Confirmed'],
   ])('reports %j and never removes it again automatically', async (result, title) => {
-    configureGroup({ capabilities: { imessage: { helper: false, files: false, extended: true } } });
+    configureGroup(true);
     mockClearAppleGroupName.mockResolvedValue(result);
     await renderWithTheme(<ChatSettingsScreen />);
 

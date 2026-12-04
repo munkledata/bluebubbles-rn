@@ -37,7 +37,6 @@ export default function AccountScreen(): React.JSX.Element {
 
   const accountCurrent = !accountRetired && accountLease.isCurrent();
   const supported = accountCurrent && imessageHelperLive(serverInfo);
-  const aliasChangeSupported = supported;
   const queryKey = [
     'imessage',
     'account-status',
@@ -72,7 +71,7 @@ export default function AccountScreen(): React.JSX.Element {
 
   const onSelectAlias = (alias: string): void => {
     if (
-      !aliasChangeSupported ||
+      !supported ||
       changingAlias ||
       query.isFetching ||
       !status?.vettedAliases.includes(alias) ||
@@ -196,11 +195,8 @@ export default function AccountScreen(): React.JSX.Element {
               <NoteRow
                 text={`All aliases: ${status.aliases.length ? status.aliases.join(', ') : 'None reported'}`}
               />
-              {!aliasChangeSupported ? (
-                <NoteRow text="These details are read-only. Changing the send-from alias is not available." />
-              ) : null}
             </SettingsSection>
-            {aliasChangeSupported && status.vettedAliases.length > 0 ? (
+            {supported && status.vettedAliases.length > 0 ? (
               <SettingsSection label="CHANGE SEND-FROM ALIAS" style={styles.sectionGap}>
                 {status.vettedAliases.map((alias) =>
                   alias === status.activeAlias ? (
