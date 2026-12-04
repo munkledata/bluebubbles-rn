@@ -122,26 +122,21 @@ describe('FP-006 restored tapbacks', () => {
     expect(one(raw, 'SELECT COUNT(*) AS count FROM outgoing_queue')).toEqual({ count: 0 });
   });
 
-  it('sends a one-time retry key only while the server supports it', async () => {
+  it('sends a one-time retry key', async () => {
     const { db } = await createTestDb();
     await seedGroupTarget(db);
     const { http, post } = fakeHttp(async () => ({ guid: 'tapback-guid' }));
-    const send = (fields: Record<string, unknown>) =>
-      sendRestoredIMessageReactionMessage(
-        db,
-        http,
-        { chatGuid: GROUP, targetGuid: 'group-target', reaction: 'love', partIndex: 1 },
-        () => true,
-        undefined,
-        () => info({ ...ALL_TAPBACK, ...fields }),
-      );
-
-    await send({ capabilities: { imessage: { helper: true, files: false, extended: false } } });
-    await send({});
+    await sendRestoredIMessageReactionMessage(
+      db,
+      http,
+      { chatGuid: GROUP, targetGuid: 'group-target', reaction: 'love', partIndex: 1 },
+      () => true,
+      undefined,
+      () => info(ALL_TAPBACK),
+    );
     expect(post.mock.calls[0]?.[2]).toMatchObject({
       json: { tempGuid: expect.stringMatching(/^temp-[0-9a-f]{16}$/) },
     });
-    expect((post.mock.calls[1]?.[2] as { json: object }).json).not.toHaveProperty('tempGuid');
   });
 
   it('refuses an any;+; group that is not proven all-iMessage before any request', async () => {
@@ -161,28 +156,26 @@ describe('FP-006 restored tapbacks', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it('refuses before any request while one needed switch is off', async () => {
+  it('refuses before any request while the extended commands are off', async () => {
     const { db } = await createTestDb();
     await seedGroupTarget(db);
     const { http, post } = fakeHttp(async () => ({ guid: 'must-not-send' }));
-    for (const off of Object.keys(ALL_TAPBACK)) {
-      await expect(
-        sendRestoredIMessageReactionMessage(
-          db,
-          http,
-          {
-            chatGuid: GROUP,
-            targetGuid: 'group-target',
-            reaction: 'emoji',
-            emoji: '🎉',
-            partIndex: 1,
-          },
-          () => true,
-          undefined,
-          () => info({ ...ALL_TAPBACK, [off]: false }),
-        ),
-      ).rejects.toThrow('unavailable');
-    }
+    await expect(
+      sendRestoredIMessageReactionMessage(
+        db,
+        http,
+        {
+          chatGuid: GROUP,
+          targetGuid: 'group-target',
+          reaction: 'emoji',
+          emoji: '🎉',
+          partIndex: 1,
+        },
+        () => true,
+        undefined,
+        () => info({ capabilities: { imessage: { helper: true, files: true, extended: false } } }),
+      ),
+    ).rejects.toThrow('unavailable');
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -305,16 +298,8 @@ describe('FP-006 restored replies', () => {
 
   it.each([
     [
-      'no restored switch',
+      'the extended commands off',
       { capabilities: { imessage: { helper: true, files: false, extended: false } } },
-    ],
-    [
-      'the group switch only',
-      { capabilities: { imessage: { helper: false, files: false, extended: true } } },
-    ],
-    [
-      'the part switch only',
-      { capabilities: { imessage: { helper: false, files: false, extended: true } } },
     ],
   ])('refuses a group part-1 reply with %s, before DB or HTTP', async (_label, fields) => {
     const { db, raw } = await createTestDb();

@@ -10,7 +10,6 @@ import {
   restoredAttachmentCaps,
   IMESSAGE_RESTORED_ATTACHMENT_MAX_FILE_BYTES,
   IMESSAGE_RESTORED_ATTACHMENT_MAX_TOTAL_BYTES,
-  IMESSAGE_RESTORED_FEATURES,
   isValidRestoredSubject,
   restoredAttachmentBatchRefusal,
   restoredAttachmentExtension,
@@ -24,27 +23,20 @@ import { isProvenIMessageGroupChat } from '@utils';
 const MIB = 1024 * 1024;
 const info = (fields: Record<string, unknown>) =>
   ServerInfo.parse({ version: '2.0.38', ...fields });
+const caps = (extended: boolean) =>
+  info({ capabilities: { imessage: { helper: true, files: true, extended } } });
+const ON = caps(true);
+const OFF = caps(false);
 
-describe('FP-006 restored server-info flags', () => {
-  it('parses all fourteen optional flags and keeps them absent on an older server', () => {
-    expect(IMESSAGE_RESTORED_FEATURES).toHaveLength(16);
-    const old = info({});
-    for (const flag of IMESSAGE_RESTORED_FEATURES) expect(old[flag]).toBeUndefined();
-    const all = info(Object.fromEntries(IMESSAGE_RESTORED_FEATURES.map((flag) => [flag, true])));
-    for (const flag of IMESSAGE_RESTORED_FEATURES) expect(all[flag]).toBe(true);
+describe('extended iMessage capability', () => {
+  it('is absent on a server that reports no capabilities object', () => {
+    expect(info({}).capabilities).toBeUndefined();
   });
 
-  it('changes the send-capability key when any restored flag flips', () => {
+  it('changes the send-capability key when it flips', () => {
     const base = serverSendCapabilityKey(info({}));
-    for (const flag of IMESSAGE_RESTORED_FEATURES) {
-      expect(serverSendCapabilityKey(info({ [flag]: true }))).not.toBe(base);
-    }
-    // Explicit false reads exactly like an old server that sends nothing.
-    expect(
-      serverSendCapabilityKey(
-        info(Object.fromEntries(IMESSAGE_RESTORED_FEATURES.map((flag) => [flag, false]))),
-      ),
-    ).toBe(base);
+    expect(serverSendCapabilityKey(ON)).not.toBe(serverSendCapabilityKey(OFF));
+    expect(serverSendCapabilityKey(ON)).not.toBe(base);
   });
 });
 
@@ -75,124 +67,46 @@ describe('restored request gates mirror the server', () => {
     ).toBe(false);
   });
 
-  it('needs every switch a tapback uses', () => {
+  it('needs the extended commands for a group, emoji or later-part tapback', () => {
     const request = { chatGuid: 'any;+;g1', reaction: 'emoji', partIndex: 2 };
+    expect(canSendRestoredIMessageTapback(OFF, request)).toBe(false);
+    expect(canSendRestoredIMessageTapback(ON, request)).toBe(true);
     expect(
-      canSendRestoredIMessageTapback(
-        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
-        request,
-      ),
-    ).toBe(false);
-    expect(
-      canSendRestoredIMessageTapback(
-        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
-        request,
-      ),
+      canSendRestoredIMessageTapback(ON, {
+        chatGuid: 'iMessage;-;+1',
+        reaction: '-emoji',
+        partIndex: 0,
+      }),
     ).toBe(true);
     expect(
-      canSendRestoredIMessageTapback(
-        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
-        {
-          chatGuid: 'iMessage;-;+1',
-          reaction: '-emoji',
-          partIndex: 0,
-        },
-      ),
-    ).toBe(true);
-    expect(
-      canSendRestoredIMessageTapback(
-        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
-        {
-          chatGuid: 'SMS;+;g1',
-          reaction: 'love',
-          partIndex: 0,
-        },
-      ),
+      canSendRestoredIMessageTapback(ON, { chatGuid: 'SMS;+;g1', reaction: 'love', partIndex: 0 }),
     ).toBe(false);
   });
 
-  it('needs the group and part switches for a reply', () => {
-    expect(
-      canSendRestoredIMessageReply(
-        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
-        {
-          chatGuid: 'any;+;g1',
-          partIndex: 0,
-        },
-      ),
-    ).toBe(true);
-    expect(
-      canSendRestoredIMessageReply(
-        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
-        {
-          chatGuid: 'any;+;g1',
-          partIndex: 1,
-        },
-      ),
-    ).toBe(false);
-    expect(
-      canSendRestoredIMessageReply(
-        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
-        {
-          chatGuid: 'iMessage;-;+1',
-          partIndex: 1,
-        },
-      ),
-    ).toBe(true);
-  });
-
-  it('needs both attachment switches in a group and only v2 one-to-one', () => {
-    expect(
-      canSendRestoredIMessageAttachments(
-        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
-        'any;-;+1',
-      ),
-    ).toBe(true);
-    expect(
-      canSendRestoredIMessageAttachments(
-        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
-        'any;+;g',
-      ),
-    ).toBe(false);
-    expect(
-      canSendRestoredIMessageAttachments(
-        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
-        'any;+;g',
-      ),
-    ).toBe(false);
-    expect(
-      canSendRestoredIMessageAttachments(
-        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
-        'any;+;g',
-      ),
-    ).toBe(true);
-    expect(
-      canSendRestoredIMessageAttachments(
-        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
-        'RCS;-;thread',
-      ),
-    ).toBe(false);
-  });
-
-  it('opens a group-only command only for a group with its switch on', () => {
-    const on = info({
-      capabilities: { imessage: { helper: false, files: false, extended: true } },
-    });
-    expect(canUseRestoredIMessageGroupFeature(on, 'any;+;g', 'supports_imessage_group_edit')).toBe(
+  it('needs the extended commands for a group or later-part reply', () => {
+    expect(canSendRestoredIMessageReply(ON, { chatGuid: 'any;+;g1', partIndex: 1 })).toBe(true);
+    expect(canSendRestoredIMessageReply(OFF, { chatGuid: 'any;+;g1', partIndex: 1 })).toBe(false);
+    expect(canSendRestoredIMessageReply(ON, { chatGuid: 'iMessage;-;+1', partIndex: 1 })).toBe(
       true,
     );
-    expect(
-      canUseRestoredIMessageGroupFeature(on, 'iMessage;-;+1', 'supports_imessage_group_edit'),
-    ).toBe(false);
-    expect(
-      canUseRestoredIMessageGroupFeature(info({}), 'any;+;g', 'supports_imessage_group_edit'),
-    ).toBe(false);
-    expect(
-      canSendRestoredIMessageSubject(
-        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
-        'any;+;g',
-      ),
-    ).toBe(true);
+    expect(canSendRestoredIMessageReply(ON, { chatGuid: 'iMessage;-;+1', partIndex: 0 })).toBe(
+      false,
+    );
+  });
+
+  it('needs the extended commands for the wide attachment route', () => {
+    expect(canSendRestoredIMessageAttachments(ON, 'any;-;+1')).toBe(true);
+    expect(canSendRestoredIMessageAttachments(ON, 'any;+;g')).toBe(true);
+    expect(canSendRestoredIMessageAttachments(OFF, 'any;+;g')).toBe(false);
+    expect(canSendRestoredIMessageAttachments(ON, 'RCS;-;thread')).toBe(false);
+  });
+
+  it('opens a group-only command only for a group with the extended commands on', () => {
+    expect(canUseRestoredIMessageGroupFeature(ON, 'any;+;g')).toBe(true);
+    expect(canUseRestoredIMessageGroupFeature(ON, 'iMessage;-;+1')).toBe(false);
+    expect(canUseRestoredIMessageGroupFeature(OFF, 'any;+;g')).toBe(false);
+    expect(canUseRestoredIMessageGroupFeature(info({}), 'any;+;g')).toBe(false);
+    expect(canSendRestoredIMessageSubject(ON, 'any;+;g')).toBe(true);
     expect(canSendRestoredIMessageSubject(info({}), 'any;+;g')).toBe(false);
   });
 });
@@ -287,7 +201,7 @@ describe('isValidRestoredSubject', () => {
 });
 
 describe('restoredGroupCommandsAcceptAnyPrefix', () => {
-  it('is true only when the server reports at least one restored switch on', () => {
+  it('is true only when the server reports the extended commands on', () => {
     expect(restoredGroupCommandsAcceptAnyPrefix(null)).toBe(false);
     expect(restoredGroupCommandsAcceptAnyPrefix(ServerInfo.parse({ version: 't' }))).toBe(false);
     expect(

@@ -1421,7 +1421,7 @@ describe('maybeResumeSync — catch up again once a restarted server has RCS bac
     await flush(30_000);
 
     expect(fetchServerInfo).toHaveBeenCalledTimes(1);
-    expect(useSessionStore.getState().serverInfo?.supports_imessage_group_create).toBe(true);
+    expect(useSessionStore.getState().serverInfo?.capabilities?.imessage.extended).toBe(true);
     expect(syncRuns()).toBe(afterResume);
   });
 
@@ -1435,7 +1435,7 @@ describe('maybeResumeSync — catch up again once a restarted server has RCS bac
     maybeResumeSync();
     await flush();
 
-    expect(useSessionStore.getState().serverInfo?.supports_imessage_group_create).toBe(true);
+    expect(useSessionStore.getState().serverInfo?.capabilities?.imessage.extended).toBe(true);
     expect(useSessionStore.getState().serverInfo?.rcs_provider_epoch).toBe(epoch);
   });
 
@@ -1465,7 +1465,7 @@ describe('maybeResumeSync — catch up again once a restarted server has RCS bac
     });
     await flush();
 
-    expect(useSessionStore.getState().serverInfo?.supports_imessage_group_create).not.toBe(true);
+    expect(useSessionStore.getState().serverInfo?.capabilities?.imessage.extended).not.toBe(true);
   });
 
   it('stops asking after a disconnect and never syncs the next account', async () => {

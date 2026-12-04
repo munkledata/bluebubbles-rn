@@ -39,18 +39,17 @@ function seedGroup(raw: Database.Database): void {
   }
 }
 
-function capability(enabled = true, restoredFlags: Record<string, boolean> = {}) {
+function capability(enabled = true, extended = false) {
   return fixedRcsCapabilitySource(
     ServerInfo.parse({
       version: 'test',
-      ...restoredFlags,
-      capabilities: { imessage: { helper: enabled, files: false, extended: false } },
+      capabilities: { imessage: { helper: enabled, files: false, extended } },
     }),
   );
 }
 
-/** Any one restored switch being on proves bbd's FP-006 gate is open. */
-const GATE_OPEN = { capabilities: { imessage: { helper: false, files: false, extended: true } } };
+/** The extended commands also govern any;+; groups. */
+const GATE_OPEN = true;
 
 function fakeHttp(impl: (options: RequestOptions) => Promise<unknown>): {
   http: HttpClient;

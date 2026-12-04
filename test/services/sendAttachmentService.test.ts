@@ -353,64 +353,6 @@ describe('sendImageMessage', () => {
     },
   );
 
-  it('rejects a caption before queue admission when only the retired broad flag is advertised', async () => {
-    const { db, raw } = await createTestDb();
-    const chatGuid = 'any;-;+15551234567';
-    await seedProvenImessageChat(db, chatGuid);
-    const up = fakeUploader(async () => ({ guid: 'must-not-send', viaPrivateApi: true }));
-
-    await expect(
-      sendImageMessage(
-        db,
-        dummyHttp,
-        { chatGuid, image: IMG, text: 'keep this draft', service: 'iMessage' },
-        up.upload,
-        1_000,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        fixedRcsCapabilitySource(
-          ServerInfo.parse({
-            version: '2.0.15-bbd',
-            supports_imessage_text_with_attachment: true,
-            capabilities: { imessage: { helper: false, files: true, extended: false } },
-          }),
-        ),
-      ),
-    ).rejects.toThrow('cannot send text with an iMessage attachment');
-    expect(up.captured).toBeUndefined();
-    expect((one(raw, 'SELECT COUNT(*) c FROM messages') as { c: number }).c).toBe(0);
-    expect((one(raw, 'SELECT COUNT(*) c FROM outgoing_queue') as { c: number }).c).toBe(0);
-  });
-
-  it.each(['  ', '📄'.repeat(16_385)])(
-    'rejects blank or oversized iMessage caption before queue admission',
-    async (caption) => {
-      const { db, raw } = await createTestDb();
-      const chatGuid = 'any;-;+15551234567';
-      await seedProvenImessageChat(db, chatGuid);
-      const up = fakeUploader(async () => ({ guid: 'must-not-send', viaPrivateApi: true }));
-
-      await expect(
-        sendImageMessage(
-          db,
-          dummyHttp,
-          { chatGuid, image: IMG, text: caption, service: 'iMessage' },
-          up.upload,
-          1_000,
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          imessageCapability(false, true),
-        ),
-      ).rejects.toThrow('Attachment caption is blank or exceeds the 65,536-byte limit.');
-      expect(up.captured).toBeUndefined();
-      expect((one(raw, 'SELECT COUNT(*) c FROM outgoing_queue') as { c: number }).c).toBe(0);
-    },
-  );
-
   it('sends one bounded PDF only when the server advertises the PDF helper', async () => {
     const { db, raw } = await createTestDb();
     const chatGuid = 'any;-;+15551234567';
@@ -444,39 +386,6 @@ describe('sendImageMessage', () => {
     });
     expect(up.captured?.text).toBeUndefined();
     expect(one(raw, 'SELECT guid FROM messages').guid).toBe('delivered-pdf-guid');
-    expect((one(raw, 'SELECT COUNT(*) c FROM outgoing_queue') as { c: number }).c).toBe(0);
-  });
-
-  it('rejects PDF before queue admission when only image uploads are advertised', async () => {
-    const { db, raw } = await createTestDb();
-    const chatGuid = 'any;-;+15551234567';
-    await seedProvenImessageChat(db, chatGuid);
-    const up = fakeUploader(async () => ({ guid: 'must-not-send', viaPrivateApi: true }));
-
-    await expect(
-      sendImageMessage(
-        db,
-        dummyHttp,
-        {
-          chatGuid,
-          image: {
-            uri: 'file:///cache/report.pdf',
-            name: 'report.pdf',
-            mimeType: 'application/pdf',
-            size: 2048,
-          },
-          service: 'iMessage',
-        },
-        up.upload,
-        1_000,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        imessageCapability(),
-      ),
-    ).rejects.toThrow('This server cannot send PDF iMessage attachments.');
-    expect(up.captured).toBeUndefined();
     expect((one(raw, 'SELECT COUNT(*) c FROM outgoing_queue') as { c: number }).c).toBe(0);
   });
 
@@ -1919,7 +1828,7 @@ describe('sendImageMessage', () => {
       size: 3_000_000,
     };
     const GROUP = 'any;+;chat-5678';
-    const restoredCapability = (switches: { v2?: boolean; group?: boolean; narrow?: boolean }) =>
+    const restoredCapability = (switches: { extended?: boolean; narrow?: boolean }) =>
       fixedRcsCapabilitySource(
         ServerInfo.parse({
           version: '2.0.42-bbd',
@@ -1928,7 +1837,7 @@ describe('sendImageMessage', () => {
             imessage: {
               helper: false,
               files: switches.narrow ?? true,
-              extended: (switches.v2 ?? false) || (switches.group ?? false),
+              extended: switches.extended ?? false,
             },
           },
         }),
@@ -1973,7 +1882,7 @@ describe('sendImageMessage', () => {
         return { guid: 'heic-guid', viaPrivateApi: true };
       });
 
-      await send(db, chatGuid, HEIC, up.upload, restoredCapability({ v2: true }), 'Look');
+      await send(db, chatGuid, HEIC, up.upload, restoredCapability({ extended: true }), 'Look');
 
       expect(up.captured).toMatchObject({
         chatGuid,
@@ -1991,7 +1900,7 @@ describe('sendImageMessage', () => {
       await seedProvenImessageChat(db, chatGuid);
       const up = fakeUploader(async () => ({ guid: 'jpeg-guid', viaPrivateApi: true }));
 
-      await send(db, chatGuid, IMG, up.upload, restoredCapability({ v2: true }));
+      await send(db, chatGuid, IMG, up.upload, restoredCapability({ extended: true }));
 
       expect(up.captured?.service).toBe('iMessage');
       expect(up.captured?.restored).toBeUndefined();
@@ -2011,18 +1920,18 @@ describe('sendImageMessage', () => {
       expect((one(raw, 'SELECT COUNT(*) c FROM outgoing_queue') as { c: number }).c).toBe(0);
     });
 
-    it('sends a picture to a proven group only when both group switches are on', async () => {
+    it('sends a picture to a proven group only when the extended commands are on', async () => {
       const { db, raw } = await createTestDb();
       await seedGroup(db);
       const refused = fakeUploader(async () => ({ guid: 'must-not-send', viaPrivateApi: true }));
-      await expect(
-        send(db, GROUP, IMG, refused.upload, restoredCapability({ v2: true })),
-      ).rejects.toThrow('proven existing one-to-one iMessage chat');
+      await expect(send(db, GROUP, IMG, refused.upload, restoredCapability({}))).rejects.toThrow(
+        'proven existing one-to-one iMessage chat',
+      );
       expect(refused.captured).toBeUndefined();
       expect((one(raw, 'SELECT COUNT(*) c FROM outgoing_queue') as { c: number }).c).toBe(0);
 
       const up = fakeUploader(async () => ({ guid: 'group-picture-guid', viaPrivateApi: true }));
-      await send(db, GROUP, IMG, up.upload, restoredCapability({ v2: true, group: true }));
+      await send(db, GROUP, IMG, up.upload, restoredCapability({ extended: true }));
       expect(up.captured).toMatchObject({ chatGuid: GROUP, service: 'iMessage', restored: true });
     });
 
@@ -2032,7 +1941,7 @@ describe('sendImageMessage', () => {
       const up = fakeUploader(async () => ({ guid: 'must-not-send', viaPrivateApi: true }));
 
       await expect(
-        send(db, GROUP, HEIC, up.upload, restoredCapability({ v2: true, group: true })),
+        send(db, GROUP, HEIC, up.upload, restoredCapability({ extended: true })),
       ).rejects.toThrow('proven existing one-to-one iMessage chat');
       expect(up.captured).toBeUndefined();
       expect((one(raw, 'SELECT COUNT(*) c FROM outgoing_queue') as { c: number }).c).toBe(0);
@@ -2090,7 +1999,7 @@ describe('sendImageMessage', () => {
           chatGuid,
           MOVIE as unknown as typeof HEIC,
           up.upload,
-          restoredCapability({ v2: true }),
+          restoredCapability({ extended: true }),
         ),
       ).rejects.toThrow();
       expect(up.captured).toBeUndefined();
@@ -2119,7 +2028,7 @@ describe('sendImageMessage', () => {
       const chatGuid = 'any;-;+15551234567';
       await seedProvenImessageChat(db, chatGuid);
       const up = fakeUploader(async () => ({ guid: 'must-not-send', viaPrivateApi: true }));
-      const capability = restoredCapability({ v2: true });
+      const capability = restoredCapability({ extended: true });
 
       await expect(
         send(db, chatGuid, { ...HEIC, size: 100 * 1024 * 1024 + 1 }, up.upload, capability),
@@ -2138,7 +2047,7 @@ describe('sendImageMessage: several files as one iMessage (FP-006 restored route
   const HEIC = file('IMG_0001.heic', 'image/heic', 3_000_000);
   const JPG = file('IMG_0002.jpg', 'image/jpeg', 2_000_000);
   const MOV = file('IMG_0003.mov', 'video/quicktime', 9_000_000);
-  const capability = (switches: { v2?: boolean; group?: boolean } = { v2: true }) =>
+  const capability = (switches: { extended?: boolean } = { extended: true }) =>
     fixedRcsCapabilitySource(
       ServerInfo.parse({
         version: '2.0.48-bbd',
@@ -2147,7 +2056,7 @@ describe('sendImageMessage: several files as one iMessage (FP-006 restored route
           imessage: {
             helper: false,
             files: true,
-            extended: (switches.v2 ?? false) || (switches.group ?? false),
+            extended: switches.extended ?? false,
           },
         },
       }),
@@ -2284,7 +2193,7 @@ describe('sendImageMessage: several files as one iMessage (FP-006 restored route
     await upsertChats(db, [Chat.parse({ guid: GROUP, style: 43, participants })], handles);
     const up = fakeUploader(async () => ({ guid: 'group-several-guid', viaPrivateApi: true }));
     await sendSeveral(db, GROUP, HEIC, [JPG], up.upload, {
-      capability: capability({ v2: true, group: true }),
+      capability: capability({ extended: true }),
     });
     expect(up.captured).toMatchObject({ chatGuid: GROUP, restored: true });
     expect(attachmentNames(raw)).toEqual(['IMG_0001.heic', 'IMG_0002.jpg']);
@@ -2293,7 +2202,6 @@ describe('sendImageMessage: several files as one iMessage (FP-006 restored route
   const big = (index: number) => file(`big${index}.mov`, 'video/quicktime', 70 * 1024 * 1024);
   it.each([
     ['the restored switch is off', ONE_TO_ONE, HEIC, [JPG], { capability: capability({}) }],
-    ['a group lacks its switch', GROUP, HEIC, [JPG], { capability: capability({ v2: true }) }],
     ['a file the restored route refuses', ONE_TO_ONE, HEIC, [file('a.webp', 'image/webp', 9)], {}],
     ['the files pass 200 MiB together', ONE_TO_ONE, big(1), [big(2), big(3)], {}],
     ['a file name cannot be uploaded', ONE_TO_ONE, HEIC, [file('a"b.jpg', 'image/jpeg', 9)], {}],

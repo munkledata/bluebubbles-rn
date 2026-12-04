@@ -280,19 +280,19 @@ describe('clearExactIMessageGroupName', () => {
     expect(transport.post).toHaveBeenCalledTimes(1);
   });
 
-  it('removes a native any;+; group name: its own switch is an FP-006 switch, so the gate is open', async () => {
+  it('removes a native any;+; group name only while the extended commands are on', async () => {
     const ANY_GUID = 'any;+;chat987654321';
     seedGroup(raw, ANY_GUID);
     const transport = fakeHttp(async () => ({ cleared: true, guid: ANY_GUID }));
 
-    // Without the switch nothing is sent, even when other restored switches are on.
+    // Without the extended commands nothing is sent.
     await expect(
       clearExactIMessageGroupName(
         db,
         transport.http,
         { chatGuid: ANY_GUID },
         undefined,
-        capability({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
+        capability({ capabilities: { imessage: { helper: true, files: false, extended: false } } }),
       ),
     ).resolves.toEqual({ status: 'rejected' });
     expect(transport.post).not.toHaveBeenCalled();

@@ -291,9 +291,9 @@ describe('renameExactIMessageGroup', () => {
     const gate = (open: boolean) =>
       fixedRcsCapabilitySource(
         ServerInfo.parse({
-          version: 'test', // bbd reports every restored switch from its FP-006 gate, which also governs any;+;.
-          supports_imessage_group_reactions: open,
-          capabilities: { imessage: { helper: true, files: false, extended: false } },
+          version: 'test',
+          // The extended commands also govern any;+; groups.
+          capabilities: { imessage: { helper: true, files: false, extended: open } },
         }),
       );
 
