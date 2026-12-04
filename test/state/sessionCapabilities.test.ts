@@ -14,7 +14,7 @@ describe('sessionAccessors.imessageReadStateEnabled', () => {
     useSessionStore.setState({
       serverInfo: ServerInfo.parse({
         version: '1.9.0',
-        supports_imessage_read_state: true,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       }),
     });
     expect(sessionAccessors.imessageReadStateEnabled()).toBe(true);
@@ -27,13 +27,16 @@ describe('sessionAccessors.imessageGroupReadStateEnabled', () => {
   it('is true only for the explicit FP-006 group read-state switch', () => {
     expect(sessionAccessors.imessageGroupReadStateEnabled()).toBe(false);
     useSessionStore.setState({
-      serverInfo: ServerInfo.parse({ version: '2.0.46', supports_imessage_read_state: true }),
+      serverInfo: ServerInfo.parse({
+        version: '2.0.46',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      }),
     });
     expect(sessionAccessors.imessageGroupReadStateEnabled()).toBe(false);
     useSessionStore.setState({
       serverInfo: ServerInfo.parse({
         version: '2.0.46',
-        supports_imessage_group_read_state: true,
+        capabilities: { imessage: { helper: false, files: false, extended: true } },
       }),
     });
     expect(sessionAccessors.imessageGroupReadStateEnabled()).toBe(true);
@@ -83,7 +86,7 @@ describe('session send-capability leases', () => {
     const enabled = ServerInfo.parse({
       version: '2.0.15-bbd',
       private_api: true,
-      supports_imessage_attachment_upload: true,
+      capabilities: { imessage: { helper: false, files: true, extended: false } },
     });
     const disabled = ServerInfo.parse({ version: '2.0.15-bbd' });
     try {
@@ -108,12 +111,11 @@ describe('session send-capability leases', () => {
     const previousSession = useSessionStore.getState();
     const enabled = ServerInfo.parse({
       version: '2.0.15-bbd',
-      supports_imessage_attachment_upload: true,
-      supports_imessage_pdf_attachment_upload: true,
+      capabilities: { imessage: { helper: false, files: true, extended: false } },
     });
     const imageOnly = ServerInfo.parse({
       version: '2.0.15-bbd',
-      supports_imessage_attachment_upload: true,
+      capabilities: { imessage: { helper: false, files: true, extended: false } },
     });
     try {
       useSessionStore.getState().connected('https://same-transport.test', 'password', enabled);
@@ -134,13 +136,12 @@ describe('session send-capability leases', () => {
     const previousSession = useSessionStore.getState();
     const enabled = ServerInfo.parse({
       version: '2.0.15-bbd',
-      supports_imessage_attachment_upload: true,
-      supports_imessage_attachment_caption_upload: true,
       supports_imessage_text_with_attachment: true,
+      capabilities: { imessage: { helper: false, files: true, extended: false } },
     });
     const attachmentOnly = ServerInfo.parse({
       version: '2.0.15-bbd',
-      supports_imessage_attachment_upload: true,
+      capabilities: { imessage: { helper: false, files: true, extended: false } },
     });
     try {
       expect(enabled.supports_imessage_text_with_attachment).toBe(false);
@@ -162,7 +163,7 @@ describe('session send-capability leases', () => {
     const previousSession = useSessionStore.getState();
     const enabled = ServerInfo.parse({
       version: '2.0.15-bbd',
-      supports_imessage_plain_text: true,
+      capabilities: { imessage: { helper: true, files: false, extended: false } },
     });
     const disabled = ServerInfo.parse({ version: '2.0.15-bbd' });
     try {

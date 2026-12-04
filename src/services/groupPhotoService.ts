@@ -8,6 +8,7 @@ import type { HttpClient } from '@core/api/http';
 import {
   MAX_IMESSAGE_GROUP_PHOTO_BYTES,
   isSupportedImessageGroupPhotoType,
+  imessageHelperLive,
 } from '@core/models/serverInfo';
 import { restoredGroupCommandsAcceptAnyPrefix } from '@core/models/imessageRestoredFeatures';
 import { getChatHeader } from '@db/repositories';
@@ -207,7 +208,7 @@ async function proveGroupPhotoTarget(
   );
   const capabilityGuard = sendCapabilityCommitGuard(transport.admissionGuard, capabilitySource);
   assertPreDispatchCurrent(signal, accountGuard, capabilityGuard);
-  if (capability.serverInfo?.supports_imessage_group_photo !== true) {
+  if (!imessageHelperLive(capability.serverInfo)) {
     throw new ApiError('bad_request', 'This server cannot change Apple group photos.');
   }
 

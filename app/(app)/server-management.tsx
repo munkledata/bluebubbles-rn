@@ -596,7 +596,7 @@ export default function ServerManagementScreen(): React.JSX.Element {
           />
           <InfoRow
             label="iMessage availability"
-            value={iMessageAvailabilityCopy(visibleServerInfo?.supports_imessage_availability)}
+            value={iMessageAvailabilityCopy(visibleServerInfo?.capabilities?.imessage.helper)}
           />
           <InfoRow
             label="Proxy"

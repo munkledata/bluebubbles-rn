@@ -55,6 +55,7 @@ import {
   resolveNotificationData,
   type NotificationRouteKind,
 } from './notificationRouting';
+import { imessageExtendedLive, imessageHelperLive } from '@core/models/serverInfo';
 
 /** Private control-flow signal: the callback belongs to an account that is being retired. */
 const STALE_NOTIFICATION_ACTION = Symbol('stale-notification-action');
@@ -140,8 +141,8 @@ async function resolveNotificationActionTransport(
     rcsProviderEpoch: currentRcsProviderEpoch(info),
     acceptsRcsChat: (guid: string) => isCurrent() && isCurrentRcsChatGuid(info, guid),
     // Killed-app Mark as read has no hydrated session, so this server answer decides (review M199).
-    imessageReadStateEnabled: info.supports_imessage_read_state === true,
-    imessageGroupReadStateEnabled: info.supports_imessage_group_read_state === true,
+    imessageReadStateEnabled: imessageHelperLive(info),
+    imessageGroupReadStateEnabled: imessageExtendedLive(info),
   });
 }
 
@@ -517,7 +518,7 @@ async function loveIMessage(
         () => (transport.isCurrent() ? info : null),
       );
     } else {
-      if (info?.supports_imessage_reactions !== true) return;
+      if (!imessageHelperLive(info)) return;
       const header = await getChatHeader(db, chatGuid);
       assertCurrentAccount(accountLease);
       if (header?.guid !== chatGuid || !isProvenOneToOneIMessageChat(header)) return;
@@ -527,8 +528,8 @@ async function loveIMessage(
         args,
         transport.accountIsCurrent,
         serverAuthorization,
-        () => transport.isCurrent() && info?.supports_imessage_reactions === true,
-        () => transport.isCurrent() && info?.supports_imessage_reaction_temp_guid === true,
+        () => transport.isCurrent() && imessageHelperLive(info),
+        () => transport.isCurrent() && imessageHelperLive(info),
       );
     }
     assertCurrentAccount(accountLease);

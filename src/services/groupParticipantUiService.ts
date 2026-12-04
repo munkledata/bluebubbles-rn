@@ -16,6 +16,7 @@ import {
   captureRealtimeDeliveryLease,
   type RealtimeDeliveryLease,
 } from './realtime/deliveryCoordinator';
+import { imessageHelperLive } from '@core/models/serverInfo';
 
 /** Account-scoped UI entry point; a retired account/capability owns and suppresses its late result. */
 export async function addAppleGroupParticipant(
@@ -23,17 +24,14 @@ export async function addAppleGroupParticipant(
   accountLease: RealtimeDeliveryLease = captureRealtimeDeliveryLease(),
 ): Promise<AddAppleGroupParticipantResult | null> {
   const snapshot = { ...args };
-  return runCapabilityGatedAccountAction(
-    accountLease,
-    'supports_imessage_group_participant_add',
-    (lease, capability) =>
-      addExactIMessageGroupParticipant(
-        getDatabase(),
-        accountHttp(lease),
-        snapshot,
-        () => lease.isCurrent(),
-        capability,
-      ),
+  return runCapabilityGatedAccountAction(accountLease, imessageHelperLive, (lease, capability) =>
+    addExactIMessageGroupParticipant(
+      getDatabase(),
+      accountHttp(lease),
+      snapshot,
+      () => lease.isCurrent(),
+      capability,
+    ),
   );
 }
 
@@ -43,17 +41,14 @@ export async function removeAppleGroupParticipant(
   accountLease: RealtimeDeliveryLease = captureRealtimeDeliveryLease(),
 ): Promise<RemoveAppleGroupParticipantResult | null> {
   const snapshot = { ...args };
-  return runCapabilityGatedAccountAction(
-    accountLease,
-    'supports_imessage_group_participant_remove',
-    (lease, capability) =>
-      removeExactIMessageGroupParticipant(
-        getDatabase(),
-        accountHttp(lease),
-        snapshot,
-        () => lease.isCurrent(),
-        capability,
-      ),
+  return runCapabilityGatedAccountAction(accountLease, imessageHelperLive, (lease, capability) =>
+    removeExactIMessageGroupParticipant(
+      getDatabase(),
+      accountHttp(lease),
+      snapshot,
+      () => lease.isCurrent(),
+      capability,
+    ),
   );
 }
 
@@ -63,16 +58,13 @@ export async function leaveAppleGroup(
   accountLease: RealtimeDeliveryLease = captureRealtimeDeliveryLease(),
 ): Promise<LeaveAppleGroupResult | null> {
   const snapshot = { ...args };
-  return runCapabilityGatedAccountAction(
-    accountLease,
-    'supports_imessage_group_leave',
-    (lease, capability) =>
-      leaveExactIMessageGroup(
-        getDatabase(),
-        accountHttp(lease),
-        snapshot,
-        () => lease.isCurrent(),
-        capability,
-      ),
+  return runCapabilityGatedAccountAction(accountLease, imessageHelperLive, (lease, capability) =>
+    leaveExactIMessageGroup(
+      getDatabase(),
+      accountHttp(lease),
+      snapshot,
+      () => lease.isCurrent(),
+      capability,
+    ),
   );
 }

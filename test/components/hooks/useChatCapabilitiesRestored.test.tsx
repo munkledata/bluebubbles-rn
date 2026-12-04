@@ -10,22 +10,7 @@ const GROUP = 'iMessage;+;chat-1234';
 const ANY_GROUP = 'any;+;chat-1234';
 
 const EVERY_IMESSAGE_FLAG = {
-  supports_imessage_attachment_upload: true,
-  supports_imessage_attachment_caption_upload: true,
-  supports_imessage_pdf_attachment_upload: true,
-  supports_imessage_reactions: true,
-  supports_imessage_replies: true,
-  supports_imessage_edit: true,
-  supports_imessage_unsend: true,
-  supports_imessage_remote_delete: true,
-  supports_imessage_effects: true,
-  supports_imessage_mentions: true,
-  supports_imessage_formatted_messages: true,
-  supports_imessage_typing: true,
-  supports_imessage_voice_upload: true,
-  supports_imessage_scheduled_attachment: true,
-  supports_send_contact: true,
-  supports_imessage_location: true,
+  capabilities: { imessage: { helper: true, files: true, extended: false } },
 };
 
 async function serverInfo(fields: Record<string, unknown>): Promise<void> {
@@ -74,22 +59,7 @@ afterEach(() => {
   useSessionStore.setState({ serverInfo: null });
 });
 
-const RESTORED_ON = {
-  supports_imessage_group_reactions: true,
-  supports_imessage_emoji_reactions: true,
-  supports_imessage_part_reactions: true,
-  supports_imessage_group_replies: true,
-  supports_imessage_part_replies: true,
-  supports_imessage_group_edit: true,
-  supports_imessage_group_unsend: true,
-  supports_imessage_group_effects: true,
-  supports_imessage_group_read_state: true,
-  supports_imessage_group_contact: true,
-  supports_imessage_group_location: true,
-  supports_imessage_attachments_v2: true,
-  supports_imessage_group_attachment_upload: true,
-  supports_imessage_subject: true,
-};
+const RESTORED_ON = { capabilities: { imessage: { helper: false, files: false, extended: true } } };
 
 const ANY_GROUP_HEADER = { ...GROUP_HEADER, guid: ANY_GROUP };
 
@@ -169,17 +139,32 @@ describe('useChatCapabilities FP-006 restored flags', () => {
       'imessageCaptionFeaturesAvailable',
     ] as const;
     const cases: [Record<string, boolean>, string, ChatHeaderRow, boolean][] = [
-      [{ supports_imessage_attachments_v2: true }, ONE_TO_ONE, header(), true],
-      [{ supports_imessage_attachments_v2: true }, ANY_GROUP, ANY_GROUP_HEADER, false],
-      [{ supports_imessage_group_attachment_upload: true }, ANY_GROUP, ANY_GROUP_HEADER, false],
       [
-        { supports_imessage_attachments_v2: true, supports_imessage_group_attachment_upload: true },
+        { capabilities: { imessage: { helper: false, files: false, extended: true } } },
+        ONE_TO_ONE,
+        header(),
+        true,
+      ],
+      [
+        { capabilities: { imessage: { helper: false, files: false, extended: true } } },
+        ANY_GROUP,
+        ANY_GROUP_HEADER,
+        false,
+      ],
+      [
+        { capabilities: { imessage: { helper: false, files: false, extended: true } } },
+        ANY_GROUP,
+        ANY_GROUP_HEADER,
+        false,
+      ],
+      [
+        { capabilities: { imessage: { helper: false, files: false, extended: true } } },
         ANY_GROUP,
         ANY_GROUP_HEADER,
         true,
       ],
       [
-        { supports_imessage_attachments_v2: true, supports_imessage_group_attachment_upload: true },
+        { capabilities: { imessage: { helper: false, files: false, extended: true } } },
         ANY_GROUP,
         { ...ANY_GROUP_HEADER, handleServices: 'iMessage,SMS' },
         false,
@@ -211,19 +196,13 @@ describe('useChatCapabilities FP-006 restored flags', () => {
 
   it('adds emoji and part tapbacks and part replies one-to-one only on top of the reviewed flags', async () => {
     await serverInfo({
-      supports_imessage_emoji_reactions: true,
-      supports_imessage_part_reactions: true,
-      supports_imessage_part_replies: true,
+      capabilities: { imessage: { helper: false, files: false, extended: true } },
     });
     let caps = await capabilitiesFor(ONE_TO_ONE, header());
     expect(caps.imessageEmojiReactionsAvailable).toBe(false);
     expect(caps.imessagePartRepliesAvailable).toBe(false);
     await serverInfo({
-      supports_imessage_reactions: true,
-      supports_imessage_replies: true,
-      supports_imessage_emoji_reactions: true,
-      supports_imessage_part_reactions: true,
-      supports_imessage_part_replies: true,
+      capabilities: { imessage: { helper: true, files: false, extended: true } },
     });
     caps = await capabilitiesFor(ONE_TO_ONE, header());
     expect(caps.imessageEmojiReactionsAvailable).toBe(true);
@@ -239,7 +218,11 @@ describe('useChatCapabilities FP-006 subject line', () => {
     ['a group with an SMS member', ANY_GROUP, 'sms-group', true, false],
     ['a one-to-one chat with the switch off', ONE_TO_ONE, 'direct', false, false],
   ])('offers a subject only where allowed: %s', async (_label, guid, shape, on, expected) => {
-    await serverInfo(on ? { supports_imessage_subject: true } : EVERY_IMESSAGE_FLAG);
+    await serverInfo(
+      on
+        ? { capabilities: { imessage: { helper: false, files: false, extended: true } } }
+        : EVERY_IMESSAGE_FLAG,
+    );
     const row =
       shape === 'direct'
         ? header()

@@ -74,14 +74,17 @@ describe('UI mention entry point', () => {
   it('hands an any;+; group to the mention service only while the restored gate is open', async () => {
     const args = { chatGuid: 'any;+;chat-1234', text: 'Hello Ann', mentions: MENTIONS };
 
-    mockCaptureCapability.mockReturnValue(capabilityWith({ supports_imessage_mentions: true }));
+    mockCaptureCapability.mockReturnValue(
+      capabilityWith({
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      }),
+    );
     await expect(sendMention(args)).resolves.toBeNull();
     expect(mockSendIMessageMention).not.toHaveBeenCalled();
 
     mockCaptureCapability.mockReturnValue(
       capabilityWith({
-        supports_imessage_mentions: true,
-        supports_imessage_group_reactions: true,
+        capabilities: { imessage: { helper: true, files: false, extended: true } },
       }),
     );
     await expect(sendMention(args)).resolves.toEqual({
@@ -93,22 +96,27 @@ describe('UI mention entry point', () => {
   });
 
   it('keeps the reviewed iMessage;+; group and refuses non-group or unswitched sends', async () => {
-    mockCaptureCapability.mockReturnValue(capabilityWith({ supports_imessage_mentions: true }));
+    mockCaptureCapability.mockReturnValue(
+      capabilityWith({
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      }),
+    );
     await expect(
       sendMention({ chatGuid: 'iMessage;+;chat-1234', text: 'Hello Ann', mentions: MENTIONS }),
     ).resolves.toEqual({ status: 'accepted', tempGuid: 'temp-mention' });
 
     mockCaptureCapability.mockReturnValue(
       capabilityWith({
-        supports_imessage_mentions: true,
-        supports_imessage_group_reactions: true,
+        capabilities: { imessage: { helper: true, files: false, extended: true } },
       }),
     );
     await expect(
       sendMention({ chatGuid: 'any;-;+15551234567', text: 'Hello Ann', mentions: MENTIONS }),
     ).resolves.toBeNull();
     mockCaptureCapability.mockReturnValue(
-      capabilityWith({ supports_imessage_group_reactions: true }),
+      capabilityWith({
+        capabilities: { imessage: { helper: false, files: false, extended: true } },
+      }),
     );
     await expect(
       sendMention({ chatGuid: 'any;+;chat-1234', text: 'Hello Ann', mentions: MENTIONS }),

@@ -79,98 +79,105 @@ describe('restored request gates mirror the server', () => {
     const request = { chatGuid: 'any;+;g1', reaction: 'emoji', partIndex: 2 };
     expect(
       canSendRestoredIMessageTapback(
-        info({
-          supports_imessage_group_reactions: true,
-          supports_imessage_emoji_reactions: true,
-        }),
+        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
         request,
       ),
     ).toBe(false);
     expect(
       canSendRestoredIMessageTapback(
-        info({
-          supports_imessage_group_reactions: true,
-          supports_imessage_emoji_reactions: true,
-          supports_imessage_part_reactions: true,
-        }),
+        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
         request,
       ),
     ).toBe(true);
     expect(
-      canSendRestoredIMessageTapback(info({ supports_imessage_emoji_reactions: true }), {
-        chatGuid: 'iMessage;-;+1',
-        reaction: '-emoji',
-        partIndex: 0,
-      }),
+      canSendRestoredIMessageTapback(
+        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
+        {
+          chatGuid: 'iMessage;-;+1',
+          reaction: '-emoji',
+          partIndex: 0,
+        },
+      ),
     ).toBe(true);
     expect(
-      canSendRestoredIMessageTapback(info({ supports_imessage_group_reactions: true }), {
-        chatGuid: 'SMS;+;g1',
-        reaction: 'love',
-        partIndex: 0,
-      }),
+      canSendRestoredIMessageTapback(
+        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
+        {
+          chatGuid: 'SMS;+;g1',
+          reaction: 'love',
+          partIndex: 0,
+        },
+      ),
     ).toBe(false);
   });
 
   it('needs the group and part switches for a reply', () => {
     expect(
-      canSendRestoredIMessageReply(info({ supports_imessage_group_replies: true }), {
-        chatGuid: 'any;+;g1',
-        partIndex: 0,
-      }),
+      canSendRestoredIMessageReply(
+        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
+        {
+          chatGuid: 'any;+;g1',
+          partIndex: 0,
+        },
+      ),
     ).toBe(true);
     expect(
-      canSendRestoredIMessageReply(info({ supports_imessage_group_replies: true }), {
-        chatGuid: 'any;+;g1',
-        partIndex: 1,
-      }),
+      canSendRestoredIMessageReply(
+        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
+        {
+          chatGuid: 'any;+;g1',
+          partIndex: 1,
+        },
+      ),
     ).toBe(false);
     expect(
-      canSendRestoredIMessageReply(info({ supports_imessage_part_replies: true }), {
-        chatGuid: 'iMessage;-;+1',
-        partIndex: 1,
-      }),
+      canSendRestoredIMessageReply(
+        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
+        {
+          chatGuid: 'iMessage;-;+1',
+          partIndex: 1,
+        },
+      ),
     ).toBe(true);
   });
 
   it('needs both attachment switches in a group and only v2 one-to-one', () => {
     expect(
       canSendRestoredIMessageAttachments(
-        info({ supports_imessage_attachments_v2: true }),
+        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
         'any;-;+1',
       ),
     ).toBe(true);
     expect(
       canSendRestoredIMessageAttachments(
-        info({ supports_imessage_attachments_v2: true }),
+        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
         'any;+;g',
       ),
     ).toBe(false);
     expect(
       canSendRestoredIMessageAttachments(
-        info({ supports_imessage_group_attachment_upload: true }),
+        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
         'any;+;g',
       ),
     ).toBe(false);
     expect(
       canSendRestoredIMessageAttachments(
-        info({
-          supports_imessage_attachments_v2: true,
-          supports_imessage_group_attachment_upload: true,
-        }),
+        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
         'any;+;g',
       ),
     ).toBe(true);
     expect(
       canSendRestoredIMessageAttachments(
-        info({ supports_imessage_attachments_v2: true }),
+        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
         'RCS;-;thread',
       ),
     ).toBe(false);
   });
 
   it('opens a group-only command only for a group with its switch on', () => {
-    const on = info({ supports_imessage_group_edit: true });
+    const on = info({
+      capabilities: { imessage: { helper: false, files: false, extended: true } },
+    });
     expect(canUseRestoredIMessageGroupFeature(on, 'any;+;g', 'supports_imessage_group_edit')).toBe(
       true,
     );
@@ -181,7 +188,10 @@ describe('restored request gates mirror the server', () => {
       canUseRestoredIMessageGroupFeature(info({}), 'any;+;g', 'supports_imessage_group_edit'),
     ).toBe(false);
     expect(
-      canSendRestoredIMessageSubject(info({ supports_imessage_subject: true }), 'any;+;g'),
+      canSendRestoredIMessageSubject(
+        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
+        'any;+;g',
+      ),
     ).toBe(true);
     expect(canSendRestoredIMessageSubject(info({}), 'any;+;g')).toBe(false);
   });
@@ -282,12 +292,18 @@ describe('restoredGroupCommandsAcceptAnyPrefix', () => {
     expect(restoredGroupCommandsAcceptAnyPrefix(ServerInfo.parse({ version: 't' }))).toBe(false);
     expect(
       restoredGroupCommandsAcceptAnyPrefix(
-        ServerInfo.parse({ version: 't', supports_imessage_group_rename: true }),
+        ServerInfo.parse({
+          version: 't',
+          capabilities: { imessage: { helper: true, files: false, extended: false } },
+        }),
       ),
     ).toBe(false);
     expect(
       restoredGroupCommandsAcceptAnyPrefix(
-        ServerInfo.parse({ version: 't', supports_imessage_attachments_v2: true }),
+        ServerInfo.parse({
+          version: 't',
+          capabilities: { imessage: { helper: false, files: false, extended: true } },
+        }),
       ),
     ).toBe(true);
   });

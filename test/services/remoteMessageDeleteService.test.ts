@@ -36,14 +36,14 @@ function capability(enabled = true, restoredFlags: Record<string, boolean> = {})
   return fixedRcsCapabilitySource(
     ServerInfo.parse({
       version: 'test',
-      supports_imessage_remote_delete: enabled,
       ...restoredFlags,
+      capabilities: { imessage: { helper: enabled, files: false, extended: false } },
     }),
   );
 }
 
 /** Any one restored switch being on proves bbd's FP-006 gate is open. */
-const GATE_OPEN = { supports_imessage_group_reactions: true };
+const GATE_OPEN = { capabilities: { imessage: { helper: false, files: false, extended: true } } };
 
 function fakeHttp(impl: (path: string, options: RequestOptions) => Promise<unknown>): {
   http: HttpClient;

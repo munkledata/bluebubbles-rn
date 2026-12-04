@@ -12,6 +12,7 @@ import {
   type RcsCapabilitySource,
 } from './send/rcsAttemptCapability';
 import { pinSendTransport } from './send/sendTransport';
+import { imessageExtendedLive } from '@core/models/serverInfo';
 
 /**
  * Refusals that prove the server sent nothing: the route's own pre-dispatch checks, plus the shared
@@ -96,7 +97,7 @@ export async function createExactIMessageGroup(
       return { status: 'rejected' };
     }
     const capabilityGuard = sendCapabilityCommitGuard(transport.admissionGuard, capabilitySource);
-    if (capability.serverInfo?.supports_imessage_group_create !== true) {
+    if (!imessageExtendedLive(capability.serverInfo)) {
       return { status: 'rejected' };
     }
     try {

@@ -99,7 +99,10 @@ describe('AccountScreen — narrow read-only status', () => {
 
   it('shows the signed-in identity and aliases without an edit action', async () => {
     useSessionStore.setState({
-      serverInfo: { version: '2.0.15', supports_imessage_account_status: true },
+      serverInfo: {
+        version: '2.0.15',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      },
     });
     accountStatus
       .mockResolvedValueOnce(account)
@@ -118,7 +121,10 @@ describe('AccountScreen — narrow read-only status', () => {
 
   it('hides identity immediately when the owning account is retired', async () => {
     useSessionStore.setState({
-      serverInfo: { version: '2.0.15', supports_imessage_account_status: true },
+      serverInfo: {
+        version: '2.0.15',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      },
     });
     accountStatus.mockResolvedValue(account);
     await renderScreen();
@@ -136,8 +142,7 @@ describe('AccountScreen — narrow read-only status', () => {
     useSessionStore.setState({
       serverInfo: {
         version: '2.0.15',
-        supports_imessage_account_status: true,
-        supports_imessage_alias_change: true,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       },
     });
     accountStatus
@@ -177,8 +182,7 @@ describe('AccountScreen — narrow read-only status', () => {
     useSessionStore.setState({
       serverInfo: {
         version: '2.0.15',
-        supports_imessage_account_status: true,
-        supports_imessage_alias_change: true,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       },
     });
     accountStatus.mockResolvedValue({

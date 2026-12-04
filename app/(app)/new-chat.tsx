@@ -7,7 +7,11 @@ import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } fr
 import { showDialog } from '@ui/dialog/dialogStore';
 import { checkIMessageAvailability } from '@core/api/endpoints/handles';
 import { ApiError } from '@core/api/errors';
-import { MAX_RCS_ATTACHMENT_UPLOAD_BYTES } from '@core/models/serverInfo';
+import {
+  MAX_RCS_ATTACHMENT_UPLOAD_BYTES,
+  imessageExtendedLive,
+  imessageHelperLive,
+} from '@core/models/serverInfo';
 import { currentRcsProviderEpoch } from '@core/rcs/providerIdentity';
 import { canonicalRecipientAddress } from '@core/recipientAddress';
 import { formatChatDate } from '@utils/date';
@@ -195,18 +199,12 @@ export default function NewChatScreen(): React.JSX.Element {
   const rcsAttemptOwnershipSupported = useSessionStore(
     (s) => s.serverInfo?.supports_rcs_send_attempt_ownership === true,
   );
-  const imessageEnabled = useSessionStore((s) => s.serverInfo?.supports_imessage_new_chat === true);
-  const exactIMessageTextSupported = useSessionStore(
-    (s) => s.serverInfo?.supports_imessage_plain_text === true,
-  );
-  const groupCreateSupported = useSessionStore(
-    (s) => s.serverInfo?.supports_imessage_group_create === true,
-  );
+  const imessageEnabled = useSessionStore((s) => imessageHelperLive(s.serverInfo));
+  const exactIMessageTextSupported = useSessionStore((s) => imessageHelperLive(s.serverInfo));
+  const groupCreateSupported = useSessionStore((s) => imessageExtendedLive(s.serverInfo));
   // Advisory only: the server's read-only lookup colours an iMessage recipient blue (reachable) or
   // green (not on iMessage). It never blocks Start or switches the service.
-  const availabilitySupported = useSessionStore(
-    (s) => s.serverInfo?.supports_imessage_availability === true,
-  );
+  const availabilitySupported = useSessionStore((s) => imessageHelperLive(s.serverInfo));
   const [availability, setAvailability] = useState<Record<string, boolean>>({});
   // Each address is looked up at most once per mounted screen; a removed and re-added chip reuses it.
   const probedRef = useRef(new Set<string>());

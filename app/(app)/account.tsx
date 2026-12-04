@@ -10,6 +10,7 @@ import { captureSessionTransportLease, useSessionStore } from '@state/sessionSto
 import { showConfirm, showDialog } from '@ui/dialog/dialogStore';
 import { InfoRow, NavRow, NoteRow, Screen, ScreenHeader, SettingsSection, useTheme } from '@ui';
 import { useScreenAccountLease } from '@ui/hooks/useScreenAccountLease';
+import { imessageHelperLive } from '@core/models/serverInfo';
 
 /** Account identity is sensitive, so a result belongs to both its account and exact server URL. */
 export default function AccountScreen(): React.JSX.Element {
@@ -35,8 +36,8 @@ export default function AccountScreen(): React.JSX.Element {
   }, [accountLease]);
 
   const accountCurrent = !accountRetired && accountLease.isCurrent();
-  const supported = accountCurrent && serverInfo?.supports_imessage_account_status === true;
-  const aliasChangeSupported = supported && serverInfo?.supports_imessage_alias_change === true;
+  const supported = accountCurrent && imessageHelperLive(serverInfo);
+  const aliasChangeSupported = supported;
   const queryKey = [
     'imessage',
     'account-status',
@@ -88,7 +89,7 @@ export default function AccountScreen(): React.JSX.Element {
         if (
           !accountLease.isCurrent() ||
           !transportLease.isCurrent() ||
-          useSessionStore.getState().serverInfo?.supports_imessage_alias_change !== true
+          !imessageHelperLive(useSessionStore.getState().serverInfo)
         )
           return;
         const controller = new AbortController();

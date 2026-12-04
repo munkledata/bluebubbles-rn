@@ -615,7 +615,9 @@ describe('handleNotificationAction — mark-read', () => {
         version: 'test',
         private_api: false,
         rcs: false,
-        ...(supports === undefined ? {} : { supports_imessage_read_state: supports }),
+        ...(supports === undefined
+          ? {}
+          : { capabilities: { imessage: { helper: supports, files: false, extended: false } } }),
       });
       mockMarkRead.mockImplementationOnce(async (...args: unknown[]) => {
         const options = args[2] as { resolveReceiptTransport?: () => Promise<unknown> };
@@ -656,7 +658,9 @@ describe('handleNotificationAction — group mark read', () => {
         rcs: false,
         // The one-to-one switch is on, so only the group switch can decide a group receipt.
         supports_imessage_read_state: true,
-        ...(supports === undefined ? {} : { supports_imessage_group_read_state: supports }),
+        ...(supports === undefined
+          ? {}
+          : { capabilities: { imessage: { helper: false, files: false, extended: supports } } }),
       });
       mockMarkRead.mockImplementationOnce(async (...args: unknown[]) => {
         const options = args[2] as { resolveReceiptTransport?: () => Promise<unknown> };
@@ -710,7 +714,7 @@ describe('handleNotificationAction — love (tapback)', () => {
     });
 
     it('loves a proven one-to-one iMessage through the reviewed tapback, then clears the notif', async () => {
-      serverInfo({ supports_imessage_reactions: true });
+      serverInfo({ capabilities: { imessage: { helper: true, files: false, extended: false } } });
       getChatHeader.mockResolvedValue(directHeader());
       await handleNotificationAction(
         safeChatDetail(ACTION_LOVE, { chatGuid: DIRECT, messageGuid: 'imessage-guid-1' }),
@@ -731,8 +735,16 @@ describe('handleNotificationAction — love (tapback)', () => {
 
     it.each([
       ['the tapback switch is off', {}, directHeader()],
-      ['the stored chat is SMS', { supports_imessage_reactions: true }, directHeader('SMS')],
-      ['the chat row is missing', { supports_imessage_reactions: true }, null],
+      [
+        'the stored chat is SMS',
+        { capabilities: { imessage: { helper: true, files: false, extended: false } } },
+        directHeader('SMS'),
+      ],
+      [
+        'the chat row is missing',
+        { capabilities: { imessage: { helper: true, files: false, extended: false } } },
+        null,
+      ],
     ])(
       'sends nothing one-to-one when %s, but still clears the notif',
       async (_l, flags, header) => {
@@ -748,7 +760,7 @@ describe('handleNotificationAction — love (tapback)', () => {
     );
 
     it('loves a group message through the restored group tapback only with its switch on', async () => {
-      serverInfo({ supports_imessage_group_reactions: true });
+      serverInfo({ capabilities: { imessage: { helper: false, files: false, extended: true } } });
       await handleNotificationAction(
         safeChatDetail(ACTION_LOVE, { chatGuid: GROUP, messageGuid: 'group-guid-1' }),
       );
@@ -763,7 +775,7 @@ describe('handleNotificationAction — love (tapback)', () => {
 
       sendRestoredIMessageReactionMessage.mockClear();
       // The one-to-one switch never opens a group tapback.
-      serverInfo({ supports_imessage_reactions: true });
+      serverInfo({ capabilities: { imessage: { helper: true, files: false, extended: false } } });
       await handleNotificationAction(
         safeChatDetail(ACTION_LOVE, { chatGuid: GROUP, messageGuid: 'group-guid-1' }),
       );

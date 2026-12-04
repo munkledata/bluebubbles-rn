@@ -10,9 +10,9 @@ const GROUP = 'iMessage;+;chat-1234';
 const ANY_GROUP = 'any;+;chat-1234';
 
 /** The two features' own reviewed switches. */
-const NARROW_ON = { supports_imessage_mentions: true, supports_imessage_remote_delete: true };
+const NARROW_ON = { capabilities: { imessage: { helper: true, files: false, extended: false } } };
 /** Any one restored switch being on proves bbd's FP-006 gate is open. */
-const GATE_OPEN = { supports_imessage_group_reactions: true };
+const GATE_OPEN = { capabilities: { imessage: { helper: false, files: false, extended: true } } };
 
 function groupHeader(overrides: Partial<ChatHeaderRow> = {}): ChatHeaderRow {
   return {

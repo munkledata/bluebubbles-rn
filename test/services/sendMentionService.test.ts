@@ -41,12 +41,16 @@ function seedGroup(raw: Database.Database): void {
 
 function capability(enabled = true, restoredFlags: Record<string, boolean> = {}) {
   return fixedRcsCapabilitySource(
-    ServerInfo.parse({ version: 'test', supports_imessage_mentions: enabled, ...restoredFlags }),
+    ServerInfo.parse({
+      version: 'test',
+      ...restoredFlags,
+      capabilities: { imessage: { helper: enabled, files: false, extended: false } },
+    }),
   );
 }
 
 /** Any one restored switch being on proves bbd's FP-006 gate is open. */
-const GATE_OPEN = { supports_imessage_group_reactions: true };
+const GATE_OPEN = { capabilities: { imessage: { helper: false, files: false, extended: true } } };
 
 function fakeHttp(impl: (options: RequestOptions) => Promise<unknown>): {
   http: HttpClient;
@@ -79,8 +83,14 @@ describe('sendIMessageMention', () => {
   afterEach(() => raw.close());
 
   it('treats the mention flag as a live send-capability revision', () => {
-    const disabled = ServerInfo.parse({ version: 'test', supports_imessage_mentions: false });
-    const enabled = ServerInfo.parse({ version: 'test', supports_imessage_mentions: true });
+    const disabled = ServerInfo.parse({
+      version: 'test',
+      capabilities: { imessage: { helper: false, files: false, extended: false } },
+    });
+    const enabled = ServerInfo.parse({
+      version: 'test',
+      capabilities: { imessage: { helper: true, files: false, extended: false } },
+    });
     expect(serverSendCapabilityKey(enabled)).not.toBe(serverSendCapabilityKey(disabled));
   });
 
@@ -386,7 +396,10 @@ describe('sendIMessageMention', () => {
       kind: 'session',
       origin: 'https://mention.test',
       revision: 1,
-      serverInfo: ServerInfo.parse({ version: 'test', supports_imessage_mentions: true }),
+      serverInfo: ServerInfo.parse({
+        version: 'test',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      }),
       isCurrent: () => current,
       publish: () => false,
     };

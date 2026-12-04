@@ -37,6 +37,7 @@ import {
   messageTargetServerAuthorization,
 } from './rcsAttemptCapability';
 import { outgoingQueueIO, runUiAccountOperation } from './sendShared';
+import { imessageFilesLive, imessageHelperLive } from '@core/models/serverInfo';
 
 export type ManualRetryResult =
   | 'retried'
@@ -101,11 +102,11 @@ export async function recoverOutgoing(
   const locationAvailable = (): boolean =>
     accountLease.isCurrent() &&
     capability?.isCurrent() === true &&
-    capability.serverInfo?.supports_imessage_location === true;
+    imessageFilesLive(capability.serverInfo);
   const imessagePlainTextAvailable = (chatGuid?: string): boolean =>
     accountLease.isCurrent() &&
     capability?.isCurrent() === true &&
-    capability.serverInfo?.supports_imessage_plain_text === true &&
+    imessageHelperLive(capability.serverInfo) &&
     (chatGuid === undefined || /^(?:iMessage|any);-;.+$/u.test(chatGuid));
   return runOutgoingQueue(
     getDatabase(),
@@ -173,11 +174,11 @@ export async function retry(
         const locationAvailable = (): boolean =>
           accountLease.isCurrent() &&
           capability?.isCurrent() === true &&
-          capability.serverInfo?.supports_imessage_location === true;
+          imessageFilesLive(capability.serverInfo);
         const imessagePlainTextAvailable = (chatGuid?: string): boolean =>
           accountLease.isCurrent() &&
           capability?.isCurrent() === true &&
-          capability.serverInfo?.supports_imessage_plain_text === true &&
+          imessageHelperLive(capability.serverInfo) &&
           (chatGuid === undefined || /^(?:iMessage|any);-;.+$/u.test(chatGuid));
         const retryChatGuid = await getOutgoingRetryChatGuid(db, tempGuid);
         if (!accountLease.isCurrent()) return 'stale';

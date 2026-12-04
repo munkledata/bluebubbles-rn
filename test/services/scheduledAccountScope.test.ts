@@ -144,9 +144,7 @@ it('stores only a server-backed file schedule after a confirmed narrow response'
   const capability = fixedRcsCapabilitySource(
     ServerInfo.parse({
       version: '2.0.15-bbd',
-      supports_imessage_attachment_upload: true,
-      supports_imessage_attachment_caption_upload: true,
-      supports_imessage_scheduled_attachment: true,
+      capabilities: { imessage: { helper: false, files: true, extended: false } },
     }),
   );
   const args = {

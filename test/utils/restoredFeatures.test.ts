@@ -9,8 +9,7 @@ describe('restoredIMessageFeaturesLabel', () => {
     expect(
       restoredIMessageFeaturesLabel({
         server_version: '2.0.47',
-        supports_imessage_group_edit: true,
-        supports_imessage_group_unsend: false,
+        capabilities: { imessage: { helper: false, files: false, extended: true } },
       }),
     ).toBe('On');
   });
@@ -19,8 +18,7 @@ describe('restoredIMessageFeaturesLabel', () => {
     expect(
       restoredIMessageFeaturesLabel({
         server_version: '2.0.47',
-        supports_imessage_group_edit: false,
-        supports_imessage_group_reactions: false,
+        capabilities: { imessage: { helper: false, files: false, extended: false } },
       }),
     ).toBe('Off');
   });

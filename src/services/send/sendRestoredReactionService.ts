@@ -18,6 +18,7 @@ import { graphemeBoundaries } from '@utils/grapheme';
 import { messageTargetCommitGuard } from './rcsAttemptCapability';
 import type { SendReactionArgs } from './sendReactionService';
 import { generateTempGuid } from './sendService';
+import { imessageHelperLive } from '@core/models/serverInfo';
 
 /** One emoji tapback glyph: one grapheme cluster, at most 64 UTF-8 bytes, no controls. */
 function isSingleTapbackEmoji(value: string | undefined): value is string {
@@ -97,9 +98,7 @@ export async function sendRestoredIMessageReactionMessage(
       reaction: args.reaction,
       ...(emoji ? { emoji: args.emoji } : {}),
       partIndex: finalTarget.partIndex,
-      ...(currentServerInfo()?.supports_imessage_reaction_temp_guid === true
-        ? { tempGuid: generateTempGuid() }
-        : {}),
+      ...(imessageHelperLive(currentServerInfo()) ? { tempGuid: generateTempGuid() } : {}),
     },
     { restoredTapback: true },
   );

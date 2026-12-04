@@ -8,7 +8,7 @@ import {
   sendText,
   type MessageMention,
 } from '@core/api/endpoints/messages';
-import { MAX_SEND_ATTACHMENT_TEXT_BYTES } from '@core/models/serverInfo';
+import { MAX_SEND_ATTACHMENT_TEXT_BYTES, imessageHelperLive } from '@core/models/serverInfo';
 import {
   getChatHeader,
   handoverScheduledTextToOutgoing,
@@ -197,8 +197,7 @@ export async function sendTextMessage(
   if (authorizedTarget) {
     if (
       !restoredReply &&
-      (capability.serverInfo?.supports_imessage_replies !== true ||
-        authorizedTarget.partIndex !== 0)
+      (!imessageHelperLive(capability.serverInfo) || authorizedTarget.partIndex !== 0)
     ) {
       throw new Error('This server cannot send iMessage replies.');
     }
@@ -217,8 +216,7 @@ export async function sendTextMessage(
       );
     }
   }
-  const useIMessagePlainText =
-    provenPlainTextChat && capability.serverInfo?.supports_imessage_plain_text === true;
+  const useIMessagePlainText = provenPlainTextChat && imessageHelperLive(capability.serverInfo);
   if (useIMessagePlainText) {
     requireIMessagePlainTextRequest({ chatGuid: args.chatGuid, message: args.text, tempGuid });
   }

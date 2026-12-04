@@ -13,7 +13,10 @@ const TEMP = 'temp-group-1';
 
 function capability(enabled = true) {
   return fixedRcsCapabilitySource(
-    ServerInfo.parse({ version: 'test', supports_imessage_group_create: enabled }),
+    ServerInfo.parse({
+      version: 'test',
+      capabilities: { imessage: { helper: false, files: false, extended: enabled } },
+    }),
   );
 }
 
@@ -243,7 +246,10 @@ describe('createExactIMessageGroup', () => {
       kind: 'session',
       origin: 'https://create.test',
       revision: 1,
-      serverInfo: ServerInfo.parse({ version: 'test', supports_imessage_group_create: true }),
+      serverInfo: ServerInfo.parse({
+        version: 'test',
+        capabilities: { imessage: { helper: false, files: false, extended: true } },
+      }),
       isCurrent: () => current,
       publish: () => false,
     };

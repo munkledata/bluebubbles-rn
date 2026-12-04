@@ -338,7 +338,7 @@ describe('ServerManagementScreen — status queries', () => {
         os_version: '26.0',
         private_api: true,
         proxy_service: 'zrok',
-        supports_imessage_availability: supported,
+        capabilities: { imessage: { helper: supported, files: false, extended: false } },
       });
 
       await renderScreen();

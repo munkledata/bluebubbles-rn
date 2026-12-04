@@ -19,6 +19,7 @@ import {
   type RcsCapabilitySource,
 } from './send/rcsAttemptCapability';
 import { pinSendTransport } from './send/sendTransport';
+import { imessageHelperLive } from '@core/models/serverInfo';
 
 const ID_MAX_BYTES = 1_024;
 const REMOTE_DELETE_CONTROL_CHARACTER = /[\u0000-\u001f\u007f-\u009f]/u;
@@ -133,7 +134,7 @@ export async function remoteDeleteExactIMessage(
     }
 
     const capabilityGuard = sendCapabilityCommitGuard(transport.admissionGuard, capabilitySource);
-    if (capability.serverInfo?.supports_imessage_remote_delete !== true) {
+    if (!imessageHelperLive(capability.serverInfo)) {
       return { status: 'rejected' };
     }
     // bbd also accepts an `any;+;` group while its FP-006 gate is open. The capability guard below

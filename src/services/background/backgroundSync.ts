@@ -33,6 +33,7 @@ import { runDueScheduled } from '../send/scheduleService';
 import { httpSyncApi, incrementalSync } from '../sync';
 import { runTrackedSync } from '../syncControl';
 import { runBackgroundSync, type BackgroundAccountScope } from './backgroundSyncOrchestrator';
+import { imessageFilesLive, imessageHelperLive } from '@core/models/serverInfo';
 
 export const BG_SYNC_TASK = 'gator-bg-sync';
 
@@ -308,11 +309,11 @@ export async function executeBackgroundSyncTask(
             (chatGuid === undefined || isCurrentRcsChatGuid(info, chatGuid)) &&
             (messageGuid === undefined || isCurrentRcsMessageGuid(info, messageGuid)),
           callbackLifetime.signal,
-          () => scope.isCurrent() && info.supports_imessage_location === true,
+          () => scope.isCurrent() && imessageFilesLive(info),
           currentRcsProviderEpoch(info),
           (chatGuid?: string) =>
             scope.isCurrent() &&
-            info.supports_imessage_plain_text === true &&
+            imessageHelperLive(info) &&
             (chatGuid === undefined || /^(?:iMessage|any);-;.+$/u.test(chatGuid)),
         );
       },

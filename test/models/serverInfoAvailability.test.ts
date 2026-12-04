@@ -7,7 +7,7 @@ describe('read-only iMessage availability capability', () => {
     const info = ServerInfo.parse({
       version: 'test',
       private_api: true,
-      supports_imessage_new_chat: true,
+      capabilities: { imessage: { helper: true, files: false, extended: false } },
     });
     expect(info.private_api).toBe(false);
     expect(info.supports_imessage_new_chat).toBe(true);
@@ -17,10 +17,10 @@ describe('read-only iMessage availability capability', () => {
     (supported) => {
       const info = ServerInfo.parse({
         version: '2.0.0',
-        supports_imessage_availability: supported,
         private_api: true,
         supports_imessage_text_with_attachment: true,
         supports_icloud_account: true,
+        capabilities: { imessage: { helper: supported, files: false, extended: false } },
       });
 
       expect(info.supports_imessage_availability).toBe(supported);

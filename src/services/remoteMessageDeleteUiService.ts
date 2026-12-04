@@ -10,6 +10,7 @@ import {
   type RemoteDeleteMessageArgs,
   type RemoteDeleteMessageResult,
 } from './remoteMessageDeleteService';
+import { imessageHelperLive } from '@core/models/serverInfo';
 
 /** Account-scoped UI entry point for the dedicated whole-message remote-delete command. */
 export async function deleteMessageFromMac(
@@ -17,17 +18,14 @@ export async function deleteMessageFromMac(
   accountLease: RealtimeDeliveryLease = captureRealtimeDeliveryLease(),
 ): Promise<RemoteDeleteMessageResult | null> {
   const snapshot = { ...args };
-  return runCapabilityGatedAccountAction(
-    accountLease,
-    'supports_imessage_remote_delete',
-    (lease, capability) =>
-      remoteDeleteExactIMessage(
-        getDatabase(),
-        accountHttp(lease),
-        snapshot,
-        Date.now(),
-        () => lease.isCurrent(),
-        capability,
-      ),
+  return runCapabilityGatedAccountAction(accountLease, imessageHelperLive, (lease, capability) =>
+    remoteDeleteExactIMessage(
+      getDatabase(),
+      accountHttp(lease),
+      snapshot,
+      Date.now(),
+      () => lease.isCurrent(),
+      capability,
+    ),
   );
 }

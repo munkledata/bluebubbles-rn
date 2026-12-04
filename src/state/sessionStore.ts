@@ -6,6 +6,11 @@ import {
   isCurrentRcsChatGuid,
   isCurrentRcsMessageGuid,
 } from '@core/rcs/providerIdentity';
+import {
+  imessageExtendedLive,
+  imessageFilesLive,
+  imessageHelperLive,
+} from '@core/models/serverInfo';
 
 export type ConnectionStatus =
   | 'loading' // hydrating credentials from the vault at boot
@@ -237,17 +242,15 @@ export const sessionAccessors = {
   acceptsRcsAttachment: (attachmentGuid: string): boolean =>
     isCurrentRcsAttachmentGuid(useSessionStore.getState().serverInfo, attachmentGuid),
   /** Narrow helper capability; independent of the retired broad Private API flag. */
-  imessageNewChatEnabled: (): boolean =>
-    useSessionStore.getState().serverInfo?.supports_imessage_new_chat === true,
+  imessageNewChatEnabled: (): boolean => imessageHelperLive(useSessionStore.getState().serverInfo),
   /** Existing one-to-one iMessage typing only; does not depend on broad Private API. */
-  imessageTypingEnabled: (): boolean =>
-    useSessionStore.getState().serverInfo?.supports_imessage_typing === true,
+  imessageTypingEnabled: (): boolean => imessageHelperLive(useSessionStore.getState().serverInfo),
   /** Existing one-to-one iMessage read state only; absent/false always fails closed. */
   imessageReadStateEnabled: (): boolean =>
-    useSessionStore.getState().serverInfo?.supports_imessage_read_state === true,
+    imessageHelperLive(useSessionStore.getState().serverInfo),
   /** FP-006 iMessage group read state (its own switch); absent/false always fails closed. */
   imessageGroupReadStateEnabled: (): boolean =>
-    useSessionStore.getState().serverInfo?.supports_imessage_group_read_state === true,
+    imessageExtendedLive(useSessionStore.getState().serverInfo),
   /** Whether this server supplies exact RCS success/error attempt correlation. */
   rcsSendAttemptOwnershipSupported: (): boolean =>
     useSessionStore.getState().serverInfo?.supports_rcs_send_attempt_ownership === true,
@@ -281,10 +284,7 @@ export const useSendAttachmentTextSupported = (service: string | null | undefine
       );
     }
     if (service === 'iMessage') {
-      return (
-        s.serverInfo?.supports_imessage_attachment_upload === true &&
-        s.serverInfo.supports_imessage_attachment_caption_upload === true
-      );
+      return imessageFilesLive(s.serverInfo);
     }
     return false;
   });

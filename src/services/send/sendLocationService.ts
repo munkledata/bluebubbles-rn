@@ -16,6 +16,7 @@ import {
 } from './sendOutcome';
 import { generateTempGuid } from './sendService';
 import { pinSendTransport } from './sendTransport';
+import { imessageFilesLive } from '@core/models/serverInfo';
 
 export interface CurrentLocationCoordinates {
   latitude: number;
@@ -66,7 +67,7 @@ export async function sendCurrentLocationMessage(
     { requireServerInfo: true },
   );
   const capabilityGuard = sendCapabilityCommitGuard(transport.admissionGuard, capabilitySource);
-  if (capability.serverInfo?.supports_imessage_location !== true) {
+  if (!imessageFilesLive(capability.serverInfo)) {
     throw new Error('This server cannot send a current location.');
   }
   const header = await getChatHeader(db, args.chatGuid);

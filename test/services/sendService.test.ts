@@ -458,7 +458,10 @@ describe('sendTextMessage', () => {
       undefined,
       undefined,
       fixedRcsCapabilitySource(
-        ServerInfo.parse({ version: '2.0.0', supports_imessage_plain_text: true }),
+        ServerInfo.parse({
+          version: '2.0.0',
+          capabilities: { imessage: { helper: true, files: false, extended: false } },
+        }),
       ),
     );
 
@@ -515,7 +518,10 @@ describe('sendTextMessage', () => {
         undefined,
         undefined,
         fixedRcsCapabilitySource(
-          ServerInfo.parse({ version: '2.0.0', supports_imessage_plain_text: true }),
+          ServerInfo.parse({
+            version: '2.0.0',
+            capabilities: { imessage: { helper: true, files: false, extended: false } },
+          }),
         ),
       ),
     ).rejects.toBeInstanceOf(UnsupportedIMessageTextError);
@@ -545,7 +551,10 @@ describe('sendTextMessage', () => {
       undefined,
       undefined,
       fixedRcsCapabilitySource(
-        ServerInfo.parse({ version: '2.0.0', supports_imessage_plain_text: true }),
+        ServerInfo.parse({
+          version: '2.0.0',
+          capabilities: { imessage: { helper: true, files: false, extended: false } },
+        }),
       ),
     );
 
@@ -584,7 +593,10 @@ describe('sendTextMessage', () => {
       undefined,
       undefined,
       fixedRcsCapabilitySource(
-        ServerInfo.parse({ version: '2.0.0', supports_imessage_plain_text: true }),
+        ServerInfo.parse({
+          version: '2.0.0',
+          capabilities: { imessage: { helper: true, files: false, extended: false } },
+        }),
       ),
     );
 
@@ -620,7 +632,10 @@ describe('sendTextMessage', () => {
       undefined,
       undefined,
       fixedRcsCapabilitySource(
-        ServerInfo.parse({ version: '2.0.0', supports_imessage_plain_text: true }),
+        ServerInfo.parse({
+          version: '2.0.0',
+          capabilities: { imessage: { helper: true, files: false, extended: false } },
+        }),
       ),
     );
 

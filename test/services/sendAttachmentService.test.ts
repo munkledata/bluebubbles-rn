@@ -190,7 +190,10 @@ describe('sendImageMessage', () => {
   };
   const voiceCapability = (enabled: boolean) =>
     fixedRcsCapabilitySource(
-      ServerInfo.parse({ version: '2.0.15-bbd', supports_imessage_voice_upload: enabled }),
+      ServerInfo.parse({
+        version: '2.0.15-bbd',
+        capabilities: { imessage: { helper: false, files: enabled, extended: false } },
+      }),
     );
 
   it('admits one bounded voice note only through the separate voice capability', async () => {
@@ -294,9 +297,7 @@ describe('sendImageMessage', () => {
       ServerInfo.parse({
         version: '2.0.15-bbd',
         private_api: true,
-        supports_imessage_attachment_upload: true,
-        supports_imessage_pdf_attachment_upload: pdf,
-        supports_imessage_attachment_caption_upload: captions,
+        capabilities: { imessage: { helper: false, files: true, extended: false } },
       }),
     );
 
@@ -372,8 +373,8 @@ describe('sendImageMessage', () => {
         fixedRcsCapabilitySource(
           ServerInfo.parse({
             version: '2.0.15-bbd',
-            supports_imessage_attachment_upload: true,
             supports_imessage_text_with_attachment: true,
+            capabilities: { imessage: { helper: false, files: true, extended: false } },
           }),
         ),
       ),
@@ -1923,9 +1924,13 @@ describe('sendImageMessage', () => {
         ServerInfo.parse({
           version: '2.0.42-bbd',
           private_api: true,
-          supports_imessage_attachment_upload: switches.narrow ?? true,
-          supports_imessage_attachments_v2: switches.v2 ?? false,
-          supports_imessage_group_attachment_upload: switches.group ?? false,
+          capabilities: {
+            imessage: {
+              helper: false,
+              files: switches.narrow ?? true,
+              extended: (switches.v2 ?? false) || (switches.group ?? false),
+            },
+          },
         }),
       );
     async function seedGroup(db: ReadDb, secondService = 'iMessage'): Promise<void> {
@@ -2046,10 +2051,9 @@ describe('sendImageMessage', () => {
         ServerInfo.parse({
           version: '2.0.60-bbd',
           private_api: true,
-          supports_imessage_attachment_upload: true,
-          supports_imessage_attachments_v2: true,
           imessage_restored_attachment_max_file_bytes: maxFileBytes,
           imessage_restored_attachment_max_total_bytes: maxTotalBytes,
+          capabilities: { imessage: { helper: false, files: true, extended: true } },
         }),
       );
 
@@ -2139,9 +2143,13 @@ describe('sendImageMessage: several files as one iMessage (FP-006 restored route
       ServerInfo.parse({
         version: '2.0.48-bbd',
         private_api: true,
-        supports_imessage_attachment_upload: true,
-        supports_imessage_attachments_v2: switches.v2 ?? false,
-        supports_imessage_group_attachment_upload: switches.group ?? false,
+        capabilities: {
+          imessage: {
+            helper: false,
+            files: true,
+            extended: (switches.v2 ?? false) || (switches.group ?? false),
+          },
+        },
       }),
     );
   const sendSeveral = (

@@ -82,11 +82,7 @@ const RESTORED_SEND_FAILURES: [string, number, string][] = [
   ['invalid target', 400, 'imessage_restored_send_invalid_target'],
 ];
 
-const ALL_TAPBACK = {
-  supports_imessage_group_reactions: true,
-  supports_imessage_emoji_reactions: true,
-  supports_imessage_part_reactions: true,
-};
+const ALL_TAPBACK = { capabilities: { imessage: { helper: false, files: false, extended: true } } };
 
 describe('FP-006 restored tapbacks', () => {
   it('sends a group emoji tapback on part 1 with the exact server request shape', async () => {
@@ -140,7 +136,7 @@ describe('FP-006 restored tapbacks', () => {
         () => info({ ...ALL_TAPBACK, ...fields }),
       );
 
-    await send({ supports_imessage_reaction_temp_guid: true });
+    await send({ capabilities: { imessage: { helper: true, files: false, extended: false } } });
     await send({});
     expect(post.mock.calls[0]?.[2]).toMatchObject({
       json: { tempGuid: expect.stringMatching(/^temp-[0-9a-f]{16}$/) },
@@ -292,7 +288,7 @@ describe('FP-006 restored replies', () => {
       undefined,
       undefined,
       fixedRcsCapabilitySource(
-        info({ supports_imessage_group_replies: true, supports_imessage_part_replies: true }),
+        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
       ),
     );
 
@@ -308,9 +304,18 @@ describe('FP-006 restored replies', () => {
   });
 
   it.each([
-    ['no restored switch', { supports_imessage_replies: true }],
-    ['the group switch only', { supports_imessage_group_replies: true }],
-    ['the part switch only', { supports_imessage_part_replies: true }],
+    [
+      'no restored switch',
+      { capabilities: { imessage: { helper: true, files: false, extended: false } } },
+    ],
+    [
+      'the group switch only',
+      { capabilities: { imessage: { helper: false, files: false, extended: true } } },
+    ],
+    [
+      'the part switch only',
+      { capabilities: { imessage: { helper: false, files: false, extended: true } } },
+    ],
   ])('refuses a group part-1 reply with %s, before DB or HTTP', async (_label, fields) => {
     const { db, raw } = await createTestDb();
     await seedGroupTarget(db);
@@ -372,7 +377,9 @@ describe('FP-006 restored replies', () => {
         undefined,
         undefined,
         undefined,
-        fixedRcsCapabilitySource(info({ supports_imessage_group_replies: true })),
+        fixedRcsCapabilitySource(
+          info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
+        ),
       ),
     ).rejects.toThrow('proven existing iMessage group');
     expect(post).not.toHaveBeenCalled();
@@ -396,7 +403,7 @@ describe('FP-006 restored replies', () => {
         undefined,
         undefined,
         fixedRcsCapabilitySource(
-          info({ supports_imessage_group_replies: true, supports_imessage_part_replies: true }),
+          info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
         ),
       );
 
@@ -439,7 +446,7 @@ describe('FP-006 restored replies', () => {
       undefined,
       undefined,
       fixedRcsCapabilitySource(
-        info({ supports_imessage_group_replies: true, supports_imessage_part_replies: true }),
+        info({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
       ),
     );
 

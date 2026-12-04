@@ -38,7 +38,10 @@ function seedGroup(raw: Database.Database): void {
 
 function capability(enabled = true) {
   return fixedRcsCapabilitySource(
-    ServerInfo.parse({ version: 'test', supports_imessage_group_photo: enabled }),
+    ServerInfo.parse({
+      version: 'test',
+      capabilities: { imessage: { helper: enabled, files: false, extended: false } },
+    }),
   );
 }
 
@@ -220,7 +223,7 @@ describe('exact iMessage group photo service', () => {
       revision: 1,
       serverInfo: ServerInfo.parse({
         version: 'test',
-        supports_imessage_group_photo: true,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       }),
       isCurrent: () => current,
       publish: () => false,
