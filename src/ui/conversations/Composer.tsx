@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   BackHandler,
   findNodeHandle,
   Keyboard,
@@ -35,6 +36,7 @@ import {
 import { logger } from '@core/secure';
 import { useScreenAccountLease } from '@ui/hooks/useScreenAccountLease';
 import { AttachmentTray, pendingFromCameraAsset, type PendingAttachment } from './AttachmentTray';
+import { trayPreviewUri } from './trayPreview';
 import { takePendingCameraCapture } from './pendingCameraCapture';
 import { ScheduleSheet } from './ScheduleSheet';
 import { EffectPicker } from './effects';
@@ -276,6 +278,8 @@ export const Composer = React.memo(function Composer({
   const chip = withAlpha(theme.color.background, 0.62);
   const bubble = translucent ? [styles.ctrlBubble, { backgroundColor: chip }] : null;
   const [trayOpen, setTrayOpen] = useState(false);
+  // Files being copied into the app after the system picker closed; a large video takes seconds.
+  const [preparingFiles, setPreparingFiles] = useState(0);
   // One opening owns an immutable draft snapshot; only its explicit confirmation can commit.
   const [pendingSchedule, setPendingSchedule] = useState<PendingSchedule | null>(null);
   const pendingScheduleRef = useRef(pendingSchedule);
@@ -572,7 +576,11 @@ export const Composer = React.memo(function Composer({
   const handlePickFiles = (): void => {
     if (scheduleSavingRef.current) return;
     const p = onPickFiles?.();
-    if (p) void p.then((items) => items.forEach(addPending));
+    if (!p) return;
+    setPreparingFiles((n) => n + 1);
+    void p
+      .then((items) => items.forEach(addPending))
+      .finally(() => setPreparingFiles((n) => Math.max(0, n - 1)));
   };
 
   const {
@@ -1055,7 +1063,7 @@ export const Composer = React.memo(function Composer({
           </Pressable>
         </View>
       ) : null}
-      {pending.length > 0 && !isEditing ? (
+      {(pending.length > 0 || preparingFiles > 0) && !isEditing ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -1067,7 +1075,12 @@ export const Composer = React.memo(function Composer({
               {/* Guarded: a shared file can arrive with a null mimeType despite the type
                   saying otherwise — an unguarded `.startsWith` crashes the render. */}
               {(p.mimeType ?? '').startsWith('image/') ? (
-                <Image source={{ uri: p.uri }} style={styles.pendingThumb} contentFit="cover" />
+                <Image
+                  source={{ uri: trayPreviewUri(p.uri) ?? p.uri }}
+                  style={styles.pendingThumb}
+                  contentFit="cover"
+                  cachePolicy="memory-disk"
+                />
               ) : (
                 <View
                   style={[
@@ -1099,6 +1112,20 @@ export const Composer = React.memo(function Composer({
               </Pressable>
             </View>
           ))}
+          {preparingFiles > 0 ? (
+            <View
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel="Preparing attachment"
+              style={[
+                styles.pendingThumb,
+                styles.pendingFile,
+                { backgroundColor: theme.color.secondaryBackground },
+              ]}
+            >
+              <ActivityIndicator color={theme.color.secondaryLabel} />
+            </View>
+          ) : null}
         </ScrollView>
       ) : null}
 

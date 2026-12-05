@@ -1154,6 +1154,24 @@ describe('Composer — staged attachments', () => {
     await waitFor(() => expect(screen.getAllByLabelText('Remove attachment')).toHaveLength(2));
   });
 
+  it('shows a preparing chip while a picked file is still being copied', async () => {
+    const picked = deferred<PendingAttachment[]>();
+    await renderWithTheme(
+      <Composer
+        onSend={jest.fn()}
+        onSendAttachments={jest.fn()}
+        onPickFiles={() => picked.promise}
+      />,
+    );
+    await fireEvent.press(screen.getByLabelText('Open attachment options'));
+    await fireEvent.press(await screen.findByLabelText('tray-files'));
+    expect(await screen.findByLabelText('Preparing attachment')).toBeTruthy();
+
+    await act(async () => picked.resolve([FILE_A]));
+    await waitFor(() => expect(screen.getAllByLabelText('Remove attachment')).toHaveLength(1));
+    expect(screen.queryByLabelText('Preparing attachment')).toBeNull();
+  });
+
   it('removes a staged chip when its remove control is pressed', async () => {
     await renderWithTheme(<Composer onSend={jest.fn()} onSendAttachments={jest.fn()} />);
     await fireEvent.press(screen.getByLabelText('Open attachment options'));

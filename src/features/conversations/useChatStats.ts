@@ -12,6 +12,8 @@ export function useChatStats(chatGuid: string): ChatStats | null {
     () => getChatStats(getDatabase(), chatGuid),
     ['messages', 'attachments'],
     [chatGuid],
+    // Counts every message and attachment in the chat; a sync burst need not recount per write.
+    { minRefreshIntervalMs: 2_000 },
   );
   return data ?? null;
 }

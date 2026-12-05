@@ -248,3 +248,76 @@ describe('useReactiveQuery enabled gating', () => {
     expect(run).toHaveBeenCalledTimes(1); // the disabled pass never re-ran it
   });
 });
+
+describe('useReactiveQuery paused', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('keeps its data and does not re-run while paused, then re-runs once on resume', async () => {
+    const run = jest
+      .fn<Promise<string>, []>()
+      .mockResolvedValueOnce('BEFORE')
+      .mockResolvedValueOnce('AFTER');
+    const { result, rerender } = await renderHook(
+      ({ paused }: { paused: boolean }) => useReactiveQuery(run, ['messages'], [], { paused }),
+      { initialProps: { paused: false } },
+    );
+    await waitFor(() => expect(result.current.data).toBe('BEFORE'));
+
+    await act(async () => {
+      rerender({ paused: true });
+    });
+    const onTableChanged = tableChangedCallback();
+    await act(async () => {
+      onTableChanged();
+      onTableChanged();
+      jest.advanceTimersByTime(MAX_WAIT_MS * 2);
+    });
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(result.current.data).toBe('BEFORE');
+    expect(mockUnsubscribe).not.toHaveBeenCalled();
+
+    await act(async () => {
+      rerender({ paused: false });
+    });
+    await waitFor(() => expect(result.current.data).toBe('AFTER'));
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not re-run on resume when nothing changed while paused', async () => {
+    const run = jest.fn<Promise<string>, []>().mockResolvedValue('DATA');
+    const { result, rerender } = await renderHook(
+      ({ paused }: { paused: boolean }) => useReactiveQuery(run, ['messages'], [], { paused }),
+      { initialProps: { paused: true } },
+    );
+    await waitFor(() => expect(result.current.data).toBe('DATA'));
+    await act(async () => {
+      rerender({ paused: false });
+    });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('minRefreshIntervalMs re-runs once per interval instead of per debounce', async () => {
+    const run = jest.fn<Promise<string>, []>().mockResolvedValue('DATA');
+    const { result } = await renderHook(() =>
+      useReactiveQuery(run, ['messages'], [], { minRefreshIntervalMs: 2_000 }),
+    );
+    await waitFor(() => expect(result.current.data).toBe('DATA'));
+    const onTableChanged = tableChangedCallback();
+    await act(async () => {
+      onTableChanged();
+      jest.advanceTimersByTime(MAX_WAIT_MS * 2);
+      onTableChanged();
+      jest.advanceTimersByTime(MAX_WAIT_MS * 2);
+    });
+    expect(run).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      jest.advanceTimersByTime(2_000);
+    });
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+});

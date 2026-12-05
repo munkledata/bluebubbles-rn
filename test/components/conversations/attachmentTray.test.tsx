@@ -18,7 +18,14 @@
  * is stubbed to a plain host View.
  */
 import React from 'react';
-import { AppState, Linking, Platform, StyleSheet, type AppStateStatus } from 'react-native';
+import {
+  AppState,
+  Linking,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  type AppStateStatus,
+} from 'react-native';
 import { act, renderWithTheme, screen, fireEvent, waitFor } from '../support/renderWithTheme';
 import { logger } from '@core/secure';
 import { readableTextOn } from '@ui/theme';
@@ -79,6 +86,8 @@ import {
   forgetPhotoPromptDismissal,
   trayThumbnailUri,
 } from '@ui/conversations/AttachmentTray';
+// eslint-disable-next-line import/first
+import { trayPreviewUri } from '@ui/conversations/trayPreview';
 // eslint-disable-next-line import/first
 import * as MediaLibrary from 'expo-media-library/legacy';
 // eslint-disable-next-line import/first
@@ -181,6 +190,15 @@ describe('AttachmentTray — always-visible controls', () => {
     expect(getAssets).toHaveBeenCalledWith(
       expect.objectContaining({ sortBy: [['modificationTime', false]] }),
     );
+  });
+
+  it('mounts only the first thumbnails until the row is scrolled', async () => {
+    grantWith(Array.from({ length: 20 }, (_, i) => ({ ...PHOTO, id: `p${i}` })));
+    await renderWithTheme(<AttachmentTray onPick={jest.fn()} onPickFiles={jest.fn()} />);
+    await waitFor(() => expect(screen.getAllByLabelText('Attach photo')).toHaveLength(8));
+
+    await fireEvent(screen.getByTestId('attachment-tray-row'), 'scrollBeginDrag');
+    await waitFor(() => expect(screen.getAllByLabelText('Attach photo')).toHaveLength(20));
   });
 
   it('fires onPickFiles when Files is tapped', async () => {
@@ -363,6 +381,10 @@ describe('AttachmentTray — media library', () => {
       await fireEvent.press(await screen.findByLabelText('Attach photo'));
       await waitFor(() => expect(onPick).toHaveBeenCalledTimes(1));
       expect(getAssetInfo).not.toHaveBeenCalled();
+      // The staged chip reuses the tray's small thumbnail instead of decoding the original.
+      expect(trayPreviewUri('file:///storage/emulated/0/Pictures/Screenshots/s.png')).toBe(
+        'content://media/external/images/media/42',
+      );
       expect(onPick.mock.calls[0]![0]).toEqual(
         expect.objectContaining({ uri: 'file:///storage/emulated/0/Pictures/Screenshots/s.png' }),
       );

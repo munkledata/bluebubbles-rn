@@ -10,7 +10,7 @@
  *   - the ARRAY identity is preserved when nothing at all changed, and replaced otherwise;
  *   - the cache prunes rows that leave the window (no unbounded growth across passes).
  */
-import { createRowIdentityCache } from '@features/conversations/rowIdentity';
+import { createRowIdentityCache, rowsDeepEqual } from '@features/conversations/rowIdentity';
 
 interface Row {
   guid: string;
@@ -88,16 +88,37 @@ describe('createRowIdentityCache', () => {
     expect(back).toEqual(first);
   });
 
-  it('honors a custom fingerprint function', () => {
-    // Fingerprint on sendState ONLY → a reactions change is (deliberately) invisible.
+  it('honors a custom equality function', () => {
+    // Equality on sendState ONLY → a reactions change is (deliberately) invisible.
     const reconcile = createRowIdentityCache<Row>(
       (r) => r.guid,
-      (r) => r.sendState,
+      (a, b) => a.sendState === b.sendState,
     );
     const [first] = reconcile([mkRow()]);
     const [second] = reconcile([mkRow({ reactions: [{ baseType: 'like' }] })]);
     expect(second).toBe(first);
     const [third] = reconcile([mkRow({ sendState: 'error' })]);
     expect(third).not.toBe(first);
+  });
+});
+
+describe('rowsDeepEqual', () => {
+  it('compares nested arrays and objects by content', () => {
+    expect(rowsDeepEqual({ a: [1, { b: null }] }, { a: [1, { b: null }] })).toBe(true);
+    expect(rowsDeepEqual({ a: [1, { b: null }] }, { a: [1, { b: 0 }] })).toBe(false);
+    expect(rowsDeepEqual({ a: [1, 2] }, { a: [1] })).toBe(false);
+  });
+
+  it('treats a missing key, a different key and an array-vs-object as different', () => {
+    expect(rowsDeepEqual({ a: 1 }, { a: 1, b: undefined })).toBe(false);
+    expect(rowsDeepEqual({ a: undefined }, { b: undefined })).toBe(false);
+    expect(rowsDeepEqual([], {})).toBe(false);
+    expect(rowsDeepEqual(null, {})).toBe(false);
+  });
+
+  it('compares dates by time and NaN as equal to itself', () => {
+    expect(rowsDeepEqual({ d: new Date(5) }, { d: new Date(5) })).toBe(true);
+    expect(rowsDeepEqual({ d: new Date(5) }, { d: new Date(6) })).toBe(false);
+    expect(rowsDeepEqual({ n: NaN }, { n: NaN })).toBe(true);
   });
 });

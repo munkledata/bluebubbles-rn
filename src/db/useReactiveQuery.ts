@@ -39,6 +39,14 @@ const MAX_WAIT_MS = 250;
  * initial exec nor the reactive subscription runs (data null, isLoading false) —
  * so e.g. a bubble with no URL doesn't open a url_previews subscription. Flipping
  * it true later starts the query/subscription normally.
+ *
+ * `options.paused` (default false) keeps the current data and the subscription but stops
+ * re-running the query on table changes; one re-run happens on resume if anything changed
+ * meanwhile. For a screen that is covered by another one: its rows cannot be seen, and each
+ * re-run costs the JS thread the screen on top is using.
+ *
+ * `options.minRefreshIntervalMs` replaces the short debounce with one re-run per interval, for
+ * an expensive whole-chat aggregate that need not follow every write of a sync burst.
  */
 export function useReactiveQuery<T>(
   run: () => Promise<T>,
@@ -47,6 +55,8 @@ export function useReactiveQuery<T>(
   options: {
     enabled?: boolean;
     subscribe?: ReactiveSubscribe;
+    paused?: boolean;
+    minRefreshIntervalMs?: number;
   } = {},
 ): ReactiveState<T> {
   const enabled = options.enabled !== false;
@@ -58,6 +68,11 @@ export function useReactiveQuery<T>(
   });
   const runRef = useRef(run);
   runRef.current = run;
+  const paused = options.paused === true;
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+  const resumeRef = useRef<(() => void) | null>(null);
+  const minRefreshIntervalMs = options.minRefreshIntervalMs;
   const tablesKey = tables.join(',');
 
   useEffect(() => {
@@ -86,6 +101,7 @@ export function useReactiveQuery<T>(
     let maxWaitTimer: ReturnType<typeof setTimeout> | null = null;
     let executing = false;
     let refreshQueued = false;
+    let changedWhilePaused = false;
 
     const exec = async (): Promise<void> => {
       if (executing) {
@@ -119,9 +135,23 @@ export function useReactiveQuery<T>(
     };
     const schedule = (): void => {
       if (cancelled) return;
+      if (pausedRef.current) {
+        changedWhilePaused = true;
+        return;
+      }
+      if (minRefreshIntervalMs != null) {
+        timer ??= setTimeout(flushScheduled, minRefreshIntervalMs);
+        return;
+      }
       if (timer) clearTimeout(timer);
       timer = setTimeout(flushScheduled, DEBOUNCE_MS);
       maxWaitTimer ??= setTimeout(flushScheduled, MAX_WAIT_MS);
+    };
+
+    resumeRef.current = (): void => {
+      if (cancelled || !changedWhilePaused) return;
+      changedWhilePaused = false;
+      void exec();
     };
 
     void exec(); // initial load, immediate
@@ -142,12 +172,17 @@ export function useReactiveQuery<T>(
 
     return () => {
       cancelled = true;
+      resumeRef.current = null;
       if (timer) clearTimeout(timer);
       if (maxWaitTimer) clearTimeout(maxWaitTimer);
       unsubscribe?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tablesKey, enabled, injectedSubscribe, ...deps]);
+  }, [tablesKey, enabled, injectedSubscribe, minRefreshIntervalMs, ...deps]);
+
+  useEffect(() => {
+    if (!paused) resumeRef.current?.();
+  }, [paused]);
 
   return state;
 }

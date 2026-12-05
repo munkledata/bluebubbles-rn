@@ -1210,6 +1210,10 @@ async function runSync(options: SyncRunOptions = {}): Promise<void> {
   }
 }
 
+const CHAT_OPEN_FULL_BACKFILL = 500;
+const CHAT_OPEN_REFRESH = 100;
+/** Chats whose full chat-open backfill completed in this process, by the session epoch it ran in. */
+const fullyBackfilledChats = new Map<string, number>();
 /**
  * Backfill ONE chat's message history from the server, on demand (called when a thread opens).
  * Makes a thread show its full history even if the large initial sync hasn't reached it yet or
@@ -1236,11 +1240,17 @@ export async function ensureChatSynced(chatGuid: string): Promise<number> {
       if (sessionEnded()) return 0;
       const db = await ensureDatabase();
       if (sessionEnded()) return 0;
-      return await syncChatMessages(db, httpSyncApi(http), chatGuid, {
-        maxMessages: 500,
+      // The first open of a chat in this process pages its recent history. Later opens only
+      // refresh the newest page: re-reading and rewriting 500 unchanged rows on every open kept
+      // the database busy and re-ran every query on screen while the chat was appearing.
+      const refreshOnly = fullyBackfilledChats.get(chatGuid) === epochAtStart;
+      const stored = await syncChatMessages(db, httpSyncApi(http), chatGuid, {
+        maxMessages: refreshOnly ? CHAT_OPEN_REFRESH : CHAT_OPEN_FULL_BACKFILL,
         shouldAbort: sessionEnded,
         rcsProviderInfo,
       });
+      if (!refreshOnly && !sessionEnded()) fullyBackfilledChats.set(chatGuid, epochAtStart);
+      return stored;
     } catch (e) {
       // A retired request is expected teardown noise and must not become account B's diagnostic.
       if (!sessionEnded()) logger.warn('[sync] on-demand chat backfill failed', e);

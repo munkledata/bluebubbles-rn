@@ -23,6 +23,7 @@ import { readableTextOn, useTheme } from '../theme';
 import { showToast } from '../toast/toastStore';
 import { useScreenAccountLease } from '@ui/hooks/useScreenAccountLease';
 import { saveCameraCaptureChat } from '@/services/cameraCapture';
+import { rememberTrayPreview } from './trayPreview';
 
 /** A photo/video/file the composer has staged but not yet sent (shape sendImages accepts). */
 export interface PendingAttachment {
@@ -40,6 +41,7 @@ export interface PendingAttachment {
 
 export const ATTACHMENT_TRAY_HEIGHT = 104;
 const THUMB = 84;
+const INITIAL_THUMBS = 8;
 
 /**
  * The tray thumbnail's source. On Android a numeric asset id is the MediaStore row, so the strip
@@ -179,6 +181,9 @@ export function AttachmentTray({
   const awaitingSettingsRef = useRef(false);
   const mediaRequestInFlightRef = useRef(false);
   const [assets, setAssets] = useState<MediaLibrary.Asset[]>([]);
+  // Only the first few thumbnails fit on screen beside the buttons. The rest are mounted (and
+  // decoded) once the row is scrolled, so opening the tray does not decode 40 pictures at once.
+  const [showAllAssets, setShowAllAssets] = useState(false);
   const [mediaPermission, setMediaPermission] = useState<MediaPermissionState>('checking');
   const [permissionDialogVisible, setPermissionDialogVisible] = useState(false);
   const [cameraPermissionIssue, setCameraPermissionIssue] = useState<
@@ -407,6 +412,7 @@ export function AttachmentTray({
     if (!isCurrent()) return;
     const size = imessageImageOnly ? await readableImageSize(uri, isCurrent) : 0;
     if (size === null || !isCurrent()) return;
+    if (!isVideo) rememberTrayPreview(uri, trayThumbnailUri(asset));
     onPick({
       uri,
       name: asset.filename,
@@ -458,6 +464,8 @@ export function AttachmentTray({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.row}
         keyboardShouldPersistTaps="handled"
+        testID="attachment-tray-row"
+        onScrollBeginDrag={() => setShowAllAssets(true)}
       >
         {mediaEnabled ? (
           <>
@@ -538,7 +546,7 @@ export function AttachmentTray({
         ) : null}
 
         {mediaEnabled && mediaPermission === 'granted' ? (
-          assets.map((a) => (
+          (showAllAssets ? assets : assets.slice(0, INITIAL_THUMBS)).map((a) => (
             <Pressable
               key={a.id}
               onPress={() => void pick(a)}

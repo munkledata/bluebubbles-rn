@@ -115,7 +115,7 @@ function distFromBottomOf(e: NativeSyntheticEvent<NativeScrollEvent>): number {
 // FlashList v2 has no `inverted`; render chronological (oldest→newest) and start
 // from the bottom so the newest message is visible and the list stays pinned
 // (the scrollPin convergence loop below is what "pinned" means).
-export function MessageList({
+function MessageListImpl({
   chatGuid,
   isGroup,
   messages,
@@ -698,3 +698,9 @@ const styles = StyleSheet.create({
   },
   fabBadgeText: { fontSize: 11, fontWeight: '700' },
 });
+
+/**
+ * Memoized: the chat screen re-renders for the keyboard, typing, the attachment tray and staged
+ * attachments, none of which change the list's props.
+ */
+export const MessageList = React.memo(MessageListImpl);

@@ -2596,7 +2596,7 @@ describe('ChatScreen — current-chat search orchestration', () => {
         'needle',
         expect.objectContaining({ isCurrent: expect.any(Function) }),
       );
-      expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 250, {
+      expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 80, {
         id: newest.id,
         guid: newest.guid,
       });
@@ -2614,7 +2614,7 @@ describe('ChatScreen — current-chat search orchestration', () => {
       await act(async () => {
         jest.advanceTimersByTime(250);
       });
-      expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 250, {
+      expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 80, {
         id: newest.id,
         guid: newest.guid,
       });
@@ -2670,7 +2670,7 @@ describe('ChatScreen — current-chat search orchestration', () => {
     const view = await renderWithTheme(<ChatScreen />);
     const composerInstance = mockCaptured.composer!.__instance;
 
-    expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 250, {
+    expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 80, {
       guid: 'route-focus-guid',
     });
     await run(() => mockCaptured.header!.onSearchPress());
@@ -2688,7 +2688,7 @@ describe('ChatScreen — current-chat search orchestration', () => {
     mockFocusDate = '';
     await act(async () => view.rerender(<ChatScreen />));
 
-    expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 250, undefined);
+    expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 80, undefined);
     expect(mockCaptured.composer?.__instance).toBe(composerInstance);
     expect(mockCaptured.composer?.active).toBe(false);
     expect(hiddenComposerGateCount(view.toJSON())).toBe(1);
@@ -2743,7 +2743,7 @@ describe('ChatScreen — current-chat search orchestration', () => {
         await act(async () => {
           jest.advanceTimersByTime(250);
         });
-        expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 250, {
+        expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 80, {
           id: searchHit.id,
           guid: searchHit.guid,
         });
@@ -2752,7 +2752,7 @@ describe('ChatScreen — current-chat search orchestration', () => {
         // prove that the fresh return-to-newest request triggered by this close has completed.
         await run(() => mockCaptured.header!.onSearchPress());
         expect(mockRefreshWindow).toHaveBeenCalledTimes(cycle);
-        expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 250, undefined);
+        expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 80, undefined);
         expect(mockCaptured.composer?.__instance).toBe(composerInstance);
         expect(mockCaptured.composer?.active).toBe(false);
         expect(hiddenComposerGateCount(view.toJSON())).toBe(1);
@@ -2800,7 +2800,7 @@ describe('ChatScreen — current-chat search orchestration', () => {
       await act(async () => {
         jest.advanceTimersByTime(250);
       });
-      expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 250, {
+      expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 80, {
         id: searchHit.id,
         guid: searchHit.guid,
       });
@@ -2810,7 +2810,7 @@ describe('ChatScreen — current-chat search orchestration', () => {
       mockRouteKey = 'chat-route-2';
       await act(async () => view?.rerender(<ChatScreen />));
 
-      expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 250, {
+      expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 80, {
         guid: 'external-focus-guid',
       });
       expect(mockCaptured.composer?.__instance).not.toBe(composerInstance);
@@ -2863,7 +2863,7 @@ describe('ChatScreen — current-chat search orchestration', () => {
       await act(async () => {
         jest.advanceTimersByTime(250);
       });
-      expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 250, {
+      expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 80, {
         id: newest.id,
         guid: newest.guid,
       });
@@ -2871,7 +2871,7 @@ describe('ChatScreen — current-chat search orchestration', () => {
       expect(mockCaptured.list?.focusGuid).toBe(newest.guid);
 
       await run(() => mockCaptured.search!.onGoOlder());
-      expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 250, {
+      expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 80, {
         id: middle.id,
         guid: middle.guid,
       });
@@ -2886,7 +2886,7 @@ describe('ChatScreen — current-chat search orchestration', () => {
         await Promise.resolve();
       });
       expect(fetchNextPage).toHaveBeenCalledTimes(1);
-      expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 250, {
+      expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 80, {
         id: oldest.id,
         guid: oldest.guid,
       });
@@ -2911,7 +2911,7 @@ describe('ChatScreen — current-chat search orchestration', () => {
         await stalePage.promise;
         await Promise.resolve();
       });
-      expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 250, {
+      expect(useMessagesMock).toHaveBeenLastCalledWith(GUID, 80, {
         id: middle.id,
         guid: middle.guid,
       });

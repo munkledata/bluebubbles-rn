@@ -89,6 +89,7 @@ const VoiceRecorder = lazy(() =>
   import('@ui/conversations/VoiceRecorder').then((m) => ({ default: m.VoiceRecorder })),
 );
 
+const INITIAL_MESSAGE_WINDOW = 80;
 /**
  * Phase 4 conversation view: reactive message list + composer with optimistic send.
  * Wrapped in ChatThemeProvider so a per-chat theme (Phase 3.2) recolors the whole
@@ -179,10 +180,11 @@ function ChatScreenInner({
   const routeAnchor: MessageWindowAnchor | undefined = focusGuid ? { guid: focusGuid } : undefined;
   const anchor = jump ?? routeAnchor;
   const effFocusGuid = jump?.guid ?? focusGuid;
-  // The message window grows as the user scrolls back through history (see onLoadOlder). Starts at
-  // one screen-worth+ and pages by PAGE_SIZE. In search-anchor mode the window is centered on the
-  // hit instead (limit is ignored), so pagination is disabled there.
-  const [limit, setLimit] = useState(250);
+  // The message window grows as the user scrolls back through history (see onLoadOlder). It starts
+  // at a few screens' worth, because every row in the window is read, enriched and compared again
+  // on each database change, and grows by 200 at the top. In search-anchor mode the window is
+  // centered on the hit instead (limit is ignored), so pagination is disabled there.
+  const [limit, setLimit] = useState(INITIAL_MESSAGE_WINDOW);
   const {
     data: messagesData,
     error: messagesError,
@@ -203,6 +205,10 @@ function ChatScreenInner({
   useEffect(() => {
     loadingOlderRef.current = false;
   }, [messages.length]);
+  const onRefreshMessages = useCallback(
+    () => backfillChatUnlessDeleted(guid, accountLease),
+    [guid, accountLease],
+  );
   const onLoadOlder = useCallback((): void => {
     if (anchor != null || loadingOlderRef.current) return;
     if (messages.length < limit) return;
@@ -839,7 +845,7 @@ function ChatScreenInner({
       onSwipeReply={
         !searchOpen && repliesAvailable && selectedGuids == null ? onSwipeReply : undefined
       }
-      onRefresh={() => backfillChatUnlessDeleted(guid, accountLease)}
+      onRefresh={onRefreshMessages}
       onLoadOlder={onLoadOlder}
       focusGuid={effFocusGuid}
       focusMessageId={jump?.id}

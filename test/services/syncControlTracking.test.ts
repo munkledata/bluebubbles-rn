@@ -329,6 +329,39 @@ describe('ensureChatSynced — on-demand work participates in account teardown',
     expect(idle).toBe(true);
   });
 
+  it('pages history on the first open of a chat and only refreshes the newest page after that', async () => {
+    const caps = (): unknown[] =>
+      syncChatMessages.mock.calls
+        .filter((call: unknown[]) => call[2] === 'chat-reopened')
+        .map((call: unknown[]) => (call[3] as { maxMessages: number }).maxMessages);
+    syncChatMessages.mockResolvedValue(0);
+
+    connectSession('https://one.example');
+    await ensureChatSynced('chat-reopened');
+    await ensureChatSynced('chat-reopened');
+    expect(caps()).toEqual([500, 100]);
+
+    // A new session has not paged this chat yet, so it starts with the full backfill again.
+    disconnectSession();
+    connectSession('https://two.example');
+    await ensureChatSynced('chat-reopened');
+    expect(caps()).toEqual([500, 100, 500]);
+  });
+
+  it('pages history again when the first backfill was cut short by a disconnect', async () => {
+    syncChatMessages.mockImplementation(async () => {
+      disconnectSession();
+      return 0;
+    });
+    connectSession('https://one.example');
+    await ensureChatSynced('chat-cut-short');
+    syncChatMessages.mockResolvedValue(0);
+    connectSession('https://one.example');
+    await ensureChatSynced('chat-cut-short');
+    const last = syncChatMessages.mock.calls.at(-1) as unknown[];
+    expect((last[3] as { maxMessages: number }).maxMessages).toBe(500);
+  });
+
   it('stops an RCS backfill that began before the server switched to number identities', async () => {
     // A page read while the server named people by Google name must not land after the switch:
     // it would move those messages back to the old handles once the one-time refresh is done.

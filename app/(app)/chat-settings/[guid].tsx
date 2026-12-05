@@ -428,6 +428,7 @@ function ChatSettingsScreen({
     () => listChatAttachmentsByKind(getDatabase(), guid),
     ['messages', 'attachments'],
     [guid],
+    { minRefreshIntervalMs: 2_000 },
   );
   const { data: documentPage } = useSharedDocuments(guid, accountLease);
   const chatStats = useChatStats(guid);

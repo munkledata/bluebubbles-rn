@@ -50,6 +50,8 @@ export interface UseChatsOptions {
   countUnknown?: boolean;
   /** Stop the query and native subscription immediately when the owning account is retired. */
   enabled?: boolean;
+  /** Keep the rows but stop re-querying while the list is covered by another screen. */
+  paused?: boolean;
   /** Account generation that owns the rows; a replacement generation must not reuse old rows. */
   ownerGeneration?: number;
   /** DEV-only fixture source for physical inbox measurement; production omits this. */
@@ -165,7 +167,7 @@ export function useChats(includeArchived = false, options: UseChatsOptions = {})
     },
     TABLES,
     [queryKey, limit, includeArchived, source, appleScreening],
-    { enabled, subscribe: source?.subscribe },
+    { enabled, subscribe: source?.subscribe, paused: options.paused === true },
   );
 
   const current = enabled && state.data?.key === queryKey ? state.data : null;

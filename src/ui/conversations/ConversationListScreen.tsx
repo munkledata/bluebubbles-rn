@@ -121,6 +121,7 @@ export function ConversationListScreen({
   const activeFilterCount = activeInboxFilterCount(displayedInboxFilters);
   const [filtersVisible, setFiltersVisible] = useState(false);
   const listRef = useRef<FlashListRef<InboxRow>>(null);
+  const [screenFocused, setScreenFocused] = useState(true);
   const {
     data,
     isLoading,
@@ -134,6 +135,8 @@ export function ConversationListScreen({
     countUnknown: filterUnknown,
     source: benchmark?.source,
     onQueryTiming: benchmark?.onQueryTiming,
+    // A chat or settings screen on top hides the inbox; it catches up once when uncovered.
+    paused: !screenFocused,
   });
   const visibleProbeRef = useRef(benchmark?.onVisibleRows);
   visibleProbeRef.current = benchmark?.onVisibleRows;
@@ -383,11 +386,13 @@ export function ConversationListScreen({
   const focusedOnceRef = useRef(false);
   useFocusEffect(
     useCallback(() => {
+      setScreenFocused(true);
       if (!focusedOnceRef.current) {
         focusedOnceRef.current = true;
-        return;
+      } else {
+        requestScrollToTop();
       }
-      requestScrollToTop();
+      return () => setScreenFocused(false);
     }, [requestScrollToTop]),
   );
   useEffect(() => {
