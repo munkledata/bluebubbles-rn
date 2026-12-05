@@ -718,19 +718,23 @@ export async function createNewChat(
 }
 
 /**
- * Find (or have Google create, empty) the one-to-one RCS chat for one address, without sending.
+ * Find (or have Google create, empty) the RCS chat for one address, or the group for several,
+ * without sending.
  * The caller then sends its message through the normal outgoing path, so it gets a bubble, the
  * outgoing queue and an exact acknowledgement. Only a chat that is new here is saved from the
  * reply, matching createNewChat; sync owns updates to a conversation this device already has.
  */
 export async function findOrCreateRcsChat(
-  address: string,
+  recipients: string | readonly string[],
   accountLease: RealtimeDeliveryLease = captureRealtimeDeliveryLease(),
 ): Promise<string> {
   try {
     assertCreateChatLease(accountLease);
-    if (address.trim().length === 0) {
-      throw new Error('Starting a new conversation requires exactly one recipient.');
+    const addresses = (typeof recipients === 'string' ? [recipients] : recipients).map((address) =>
+      address.trim(),
+    );
+    if (addresses.length === 0 || addresses.some((address) => address.length === 0)) {
+      throw new Error('Starting a new conversation requires at least one recipient.');
     }
     if (!sessionAccessors.rcsFindOrCreateChatSupported()) {
       throw new Error('Finding an RCS conversation is unavailable on this server.');
@@ -744,7 +748,7 @@ export async function findOrCreateRcsChat(
     const db = await ensureDatabase();
     assertCreateChatLease(accountLease);
     assertCreateChatCapability('RCS', rcsProviderEpoch);
-    const chat = await chatsApi.findOrCreateRcsChat(http, address, rcsProviderEpoch);
+    const chat = await chatsApi.findOrCreateRcsChat(http, addresses, rcsProviderEpoch);
     assertCreateChatLease(accountLease);
     assertCreateChatCapability('RCS', rcsProviderEpoch);
     if (parseRcsChatGuid(chat.guid)?.providerEpoch !== rcsProviderEpoch) {

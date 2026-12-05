@@ -199,7 +199,7 @@ const RCS_SERVER_INFO = ServerInfo.parse({
   rcs: true,
   supports_rcs_epoch_qualified_ids: true,
   rcs_provider_epoch: RCS_PROVIDER_EPOCH,
-  server_version: '2.0.66',
+  server_version: '2.0.67',
   capabilities: { imessage: { helper: false, files: true, extended: false } },
 });
 

@@ -95,7 +95,7 @@ describe('findOrCreateRcsChat', () => {
 
     expect(mockFind).toHaveBeenCalledWith(
       { account: 'captured-by-http-client' },
-      '+15557654321',
+      ['+15557654321'],
       RCS_EPOCH_A,
     );
     expect(mockCreateChat).not.toHaveBeenCalled();

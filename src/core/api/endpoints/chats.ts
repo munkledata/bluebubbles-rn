@@ -141,30 +141,44 @@ export async function createChat(http: HttpClient, params: CreateChatParams): Pr
 
 const FoundRcsChat = z.object({ chat: Chat });
 
+/** The most other people one new RCS group can name; Google's groups hold 100 with you. */
+export const MAX_RCS_GROUP_MEMBERS = 99;
+
 /**
- * POST /api/v1/rcs/chat/find-or-create — Google's get-or-create for one address. Nothing is sent:
- * an existing one-to-one thread comes back as it is, otherwise Google makes an empty one. The reply
- * must be a one-to-one RCS chat from the same Google pairing.
+ * POST /api/v1/rcs/chat/find-or-create — Google's get-or-create for one address, or for the
+ * members of a group. Nothing is sent: an existing thread comes back as it is, otherwise Google
+ * makes an empty one. The reply must be an RCS chat of the kind asked for (one-to-one for one
+ * address, a group for several) from the same Google pairing.
  */
 export async function findOrCreateRcsChat(
   http: HttpClient,
-  address: string,
+  addresses: readonly string[],
   providerEpoch: string,
 ): Promise<Chat> {
+  if (
+    addresses.length === 0 ||
+    addresses.length > MAX_RCS_GROUP_MEMBERS ||
+    new Set(addresses).size !== addresses.length
+  ) {
+    throw new Error('Finding an RCS conversation needs 1 to 99 different recipients.');
+  }
+  const wantsGroup = addresses.length > 1;
   if (!isRcsProviderEpoch(providerEpoch)) {
     throw new Error('Finding an RCS conversation requires the current Google pairing epoch.');
   }
   const res = await http.post('/rcs/chat/find-or-create', FoundRcsChat, {
     captureErrorDetail: true,
-    json: { address, providerEpoch },
+    json: wantsGroup
+      ? { addresses: [...addresses], providerEpoch }
+      : { address: addresses[0], providerEpoch },
   });
   const chat = res.chat;
   if (
     !chat.guid.startsWith('RCS;-;') ||
     (chat.providerEpoch != null && chat.providerEpoch !== providerEpoch) ||
-    chat.style === 43
+    (chat.style === 43) !== wantsGroup
   ) {
-    throw new Error('The server returned a conversation that is not this one-to-one RCS chat.');
+    throw new Error('The server returned a conversation that is not the RCS chat asked for.');
   }
   return chat;
 }

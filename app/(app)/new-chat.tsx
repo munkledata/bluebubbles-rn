@@ -31,7 +31,7 @@ import {
   http,
   startChatRepair,
 } from '@/services';
-import { canonicalIMessageGroupMembers } from '@core/api/endpoints/chats';
+import { canonicalIMessageGroupMembers, MAX_RCS_GROUP_MEMBERS } from '@core/api/endpoints/chats';
 import { isIMessagePlainTextMessage } from '@core/api/endpoints/messages';
 import type { NewChatService } from '@/services/chatActions';
 import {
@@ -102,6 +102,17 @@ function looksLikeIMessageAddress(raw: string): boolean {
 }
 
 /** "Weekend · Yesterday": an existing chat's name (or its kind) and when it was last active. */
+/** The members of a new RCS group: 2 to 99 different trimmed addresses, or null. */
+function rcsGroupMembersOf(addresses: readonly string[]): string[] | null {
+  const members = addresses.map((address) => address.trim());
+  return members.length >= 2 &&
+    members.length <= MAX_RCS_GROUP_MEMBERS &&
+    members.every((member) => member.length > 0) &&
+    new Set(members).size === members.length
+    ? members
+    : null;
+}
+
 function existingChatLabel(match: ExistingChatMatch): string {
   const name = match.name ?? (match.isGroup ? 'Group conversation' : 'iMessage conversation');
   const when = formatChatDate(match.latestMessageDate);
@@ -679,7 +690,22 @@ export default function NewChatScreen(): React.JSX.Element {
   const groupMembersInvalid = createsGroup && groupMembers === null;
   const groupMessageInvalid =
     createsGroup && message.trim().length > 0 && !isIMessagePlainTextMessage(message.trim());
-  const tooManyRecipients = effectiveRecipients.length > 1 && !groupUsesOpenIt && !createsGroup;
+  // Two or more RCS recipients start (or find) a Google Messages group. Nothing is sent by the
+  // find step; the text then goes through the normal send path. A share or staged file keeps the
+  // one-recipient path.
+  const createsRcsGroup =
+    rcsFindOrCreateSupported &&
+    selectedService === 'RCS' &&
+    !choosesExisting &&
+    initialContent.identity === null &&
+    staged.length === 0 &&
+    effectiveRecipients.length >= 2;
+  const rcsGroupMembers = createsRcsGroup
+    ? rcsGroupMembersOf(effectiveRecipients.map((r) => r.address))
+    : null;
+  const rcsGroupMembersInvalid = createsRcsGroup && rcsGroupMembers === null;
+  const tooManyRecipients =
+    effectiveRecipients.length > 1 && !groupUsesOpenIt && !createsGroup && !createsRcsGroup;
 
   // The server refuses RCS media over this limit, and Start creates the thread with its text before
   // it sends files, so a send-time refusal would leave the new chat without its file. Name the
@@ -702,7 +728,10 @@ export default function NewChatScreen(): React.JSX.Element {
     (initialContent.identity === null ||
       selectedService !== 'RCS' ||
       rcsAttemptOwnershipSupported) &&
-    (sendsToExisting || effectiveRecipients.length === 1 || groupMembers !== null) &&
+    (sendsToExisting ||
+      effectiveRecipients.length === 1 ||
+      groupMembers !== null ||
+      rcsGroupMembers !== null) &&
     message.trim().length > 0 &&
     rcsFileTooLarge === null &&
     !(createsGroup && anyNotOnIMessage) &&
@@ -806,8 +835,8 @@ export default function NewChatScreen(): React.JSX.Element {
     }
   };
 
-  /** Find (never send) the RCS chat for one address, then queue the message there. */
-  const startInFoundRcsChat = async (address: string): Promise<void> => {
+  /** Find (never send) the RCS chat for one address or a group, then queue the message there. */
+  const startInFoundRcsChat = async (address: string | readonly string[]): Promise<void> => {
     submissionInFlightRef.current = true;
     setBusy(true);
     let chatGuid: string;
@@ -928,7 +957,7 @@ export default function NewChatScreen(): React.JSX.Element {
       initialContent.identity === null &&
       staged.length === 0
     ) {
-      await startInFoundRcsChat(recipient.address.trim());
+      await startInFoundRcsChat(rcsGroupMembers ?? recipient.address.trim());
       return;
     }
     if (initialContent.identity && !isShareIntakeNewChatRetryWindowOpen(initialContent.identity)) {
@@ -1278,7 +1307,9 @@ export default function NewChatScreen(): React.JSX.Element {
                   : 'New iMessage conversations support one recipient and text only.'
                 : 'Starting a new iMessage conversation requires the Messages helper.'
               : rcsEnabled
-                ? 'New conversations use RCS and support one recipient.'
+                ? rcsFindOrCreateSupported
+                  ? 'New conversations use RCS. A new group starts with a text message.'
+                  : 'New conversations use RCS and support one recipient.'
                 : 'Starting a new conversation requires an available RCS bridge. Open an existing conversation to send a message.'}
           </Text>
 
@@ -1335,6 +1366,11 @@ export default function NewChatScreen(): React.JSX.Element {
             </Text>
           ) : null}
 
+          {rcsGroupMembersInvalid ? (
+            <Text style={[styles.rcsNote, { color: theme.color.secondaryLabel }]}>
+              A new RCS group needs 2 to 99 people, each once.
+            </Text>
+          ) : null}
           {groupMessageInvalid ? (
             <Text style={[styles.rcsNote, { color: theme.color.secondaryLabel }]}>
               A new group’s first message must be plain text under 64 KB.

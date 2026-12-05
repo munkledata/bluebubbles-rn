@@ -304,7 +304,7 @@ describe('RCS inline reply', () => {
   const RCS_TARGET_GUID = scoped('rcs-', 'original');
   const rcsCapability = fixedRcsCapabilitySource(
     ServerInfo.parse({
-      version: '2.0.66',
+      version: '2.0.67',
       rcs: true,
       rcs_provider_epoch: RCS_PROVIDER_EPOCH,
       supports_rcs_epoch_qualified_ids: true,

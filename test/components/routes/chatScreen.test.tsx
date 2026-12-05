@@ -1433,7 +1433,7 @@ describe('ChatScreen — send routing', () => {
   });
 
   it('says a captioned RCS file is over the size limit instead of asking to try again', async () => {
-    configureRcsChat({ server_version: '2.0.66' });
+    configureRcsChat({ server_version: '2.0.67' });
     const loggerWarn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
     try {
       (sendTextAttachment as jest.Mock).mockRejectedValueOnce(
@@ -1463,7 +1463,7 @@ describe('ChatScreen — send routing', () => {
   });
 
   it('offers and routes one RCS attachment-plus-text send only when the server advertises it', async () => {
-    configureRcsChat({ server_version: '2.0.66' });
+    configureRcsChat({ server_version: '2.0.67' });
     await renderWithTheme(<ChatScreen />);
     expect(mockCaptured.composer!.onSendTextAttachment).toEqual(expect.any(Function));
 

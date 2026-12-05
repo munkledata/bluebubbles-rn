@@ -2417,7 +2417,7 @@ describe('NewChatScreen — RCS find-or-create', () => {
         private_api: true,
         rcs: true,
         supports_rcs_send_attempt_ownership: true,
-        server_version: '2.0.66',
+        server_version: '2.0.67',
         ...RCS_SERVER_IDENTITY,
       }),
     });
@@ -2444,6 +2444,29 @@ describe('NewChatScreen — RCS find-or-create', () => {
     );
     expect(mockFindOrCreateRcsChat).toHaveBeenCalledWith(SECOND_ADDRESS, expect.anything());
     expect(mockSend).toHaveBeenCalledTimes(1);
+    expect(mockSend.mock.calls[0]?.[0]).toEqual({ chatGuid: FOUND_GUID, text: SECOND_MESSAGE });
+    expect(mockCreateNewChat).not.toHaveBeenCalled();
+  });
+
+  it('finds or creates the RCS group for two recipients, then sends the text there', async () => {
+    const third = '+15550009999';
+    await renderWithTheme(<NewChatScreen />);
+    await addRecipient(SECOND_ADDRESS);
+    await addRecipient(third);
+    await act(async () => {
+      fireEvent.changeText(screen.getByPlaceholderText('Message'), SECOND_MESSAGE);
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByText('Start'));
+    });
+
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledWith(`/chat/${encodeURIComponent(FOUND_GUID)}`),
+    );
+    expect(mockFindOrCreateRcsChat).toHaveBeenCalledWith(
+      [SECOND_ADDRESS, third],
+      expect.anything(),
+    );
     expect(mockSend.mock.calls[0]?.[0]).toEqual({ chatGuid: FOUND_GUID, text: SECOND_MESSAGE });
     expect(mockCreateNewChat).not.toHaveBeenCalled();
   });

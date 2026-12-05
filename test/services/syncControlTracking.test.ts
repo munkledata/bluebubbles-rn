@@ -145,7 +145,7 @@ const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 const SERVER_INFO: ServerInfo = { server_version: '1.9.0' };
 const SNAPSHOT_SERVER_INFO: ServerInfo = {
   supports_message_deleted: true,
-  server_version: '2.0.66',
+  server_version: '2.0.67',
 };
 
 /** Drive the session through the SAME transitions the app does — that is what mints an epoch. */

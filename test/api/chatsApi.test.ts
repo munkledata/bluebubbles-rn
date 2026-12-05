@@ -218,7 +218,7 @@ describe('chatsApi.findOrCreateRcsChat', () => {
     const http = { post } as unknown as HttpClient;
 
     await expect(
-      chatsApi.findOrCreateRcsChat(http, '+1555', RCS_PROVIDER_EPOCH),
+      chatsApi.findOrCreateRcsChat(http, ['+1555'], RCS_PROVIDER_EPOCH),
     ).resolves.toMatchObject({ guid: RCS_CHAT_GUID, style: 45 });
     expect(post).toHaveBeenCalledWith('/rcs/chat/find-or-create', expect.anything(), {
       captureErrorDetail: true,
@@ -235,16 +235,43 @@ describe('chatsApi.findOrCreateRcsChat', () => {
       const http = {
         post: jest.fn(() => Promise.resolve({ chat: reply })),
       } as unknown as HttpClient;
-      await expect(chatsApi.findOrCreateRcsChat(http, '+1555', RCS_PROVIDER_EPOCH)).rejects.toThrow(
-        'not this one-to-one RCS chat',
-      );
+      await expect(
+        chatsApi.findOrCreateRcsChat(http, ['+1555'], RCS_PROVIDER_EPOCH),
+      ).rejects.toThrow('not the RCS chat asked for');
     }
+  });
+
+  it('POSTs the members of a group and accepts only a group back', async () => {
+    const members = ['+1555', '+1666'];
+    const post = jest.fn((..._a: unknown[]) => Promise.resolve({ chat: chat({ style: 43 }) }));
+    const http = { post } as unknown as HttpClient;
+
+    await expect(
+      chatsApi.findOrCreateRcsChat(http, members, RCS_PROVIDER_EPOCH),
+    ).resolves.toMatchObject({ guid: RCS_CHAT_GUID, style: 43 });
+    expect(post).toHaveBeenCalledWith('/rcs/chat/find-or-create', expect.anything(), {
+      captureErrorDetail: true,
+      json: { addresses: members, providerEpoch: RCS_PROVIDER_EPOCH },
+    });
+
+    const oneToOne = { post: jest.fn(() => Promise.resolve({ chat: chat() })) };
+    await expect(
+      chatsApi.findOrCreateRcsChat(oneToOne as unknown as HttpClient, members, RCS_PROVIDER_EPOCH),
+    ).rejects.toThrow('not the RCS chat asked for');
+
+    const unused = { post: jest.fn() };
+    for (const bad of [[], ['+1555', '+1555'], Array.from({ length: 100 }, (_, i) => `+1${i}`)]) {
+      await expect(
+        chatsApi.findOrCreateRcsChat(unused as unknown as HttpClient, bad, RCS_PROVIDER_EPOCH),
+      ).rejects.toThrow('1 to 99 different recipients');
+    }
+    expect(unused.post).not.toHaveBeenCalled();
   });
 
   it('refuses a malformed pairing before any request', async () => {
     const post = jest.fn();
     await expect(
-      chatsApi.findOrCreateRcsChat({ post } as unknown as HttpClient, '+1555', 'not-an-epoch'),
+      chatsApi.findOrCreateRcsChat({ post } as unknown as HttpClient, ['+1555'], 'not-an-epoch'),
     ).rejects.toThrow('pairing epoch');
     expect(post).not.toHaveBeenCalled();
   });

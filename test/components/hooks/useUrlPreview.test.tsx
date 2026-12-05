@@ -43,7 +43,7 @@ function connect(
     transportRevision,
     serverInfo: ServerInfo.parse({
       version: '2.0.0',
-      server_version: supportsPreviewProxy ? '2.0.66' : '2.0.0',
+      server_version: supportsPreviewProxy ? '2.0.67' : '2.0.0',
     }),
   });
 }
