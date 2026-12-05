@@ -54,7 +54,7 @@ export interface ChatCapabilities {
   imessageEmojiReactionsAvailable: boolean;
   /** FP-006: a tapback may target the message's one remaining part when its index is above 0. */
   imessagePartReactionsAvailable: boolean;
-  imessageRepliesAvailable: boolean;
+  repliesAvailable: boolean;
   /** FP-006: a reply may target the message's one remaining part when its index is above 0. */
   imessagePartRepliesAvailable: boolean;
   imessageEditsAvailable: boolean;
@@ -129,8 +129,10 @@ export function useChatCapabilities(
   );
   const narrowGroupTarget = anyGroupPrefixAccepted ? restoredGroup : group;
   const imessageReactionsAvailable = helper && (oneToOne || (extended && restoredGroup));
-  const imessageRepliesAvailable = helper && (oneToOne || (extended && restoredGroup));
   const rcsInteractiveFeaturesAvailable = rcsAvailable && chatService === 'RCS';
+  // An RCS chat threads a text reply to one whole message; iMessage needs the helper.
+  const repliesAvailable =
+    rcsInteractiveFeaturesAvailable || (helper && (oneToOne || (extended && restoredGroup)));
 
   const imessageNarrowAttachmentsAvailable = files && oneToOne;
   const imessageRestoredAttachmentsAvailable =
@@ -185,8 +187,8 @@ export function useChatCapabilities(
     imessageReactionsAvailable,
     imessageEmojiReactionsAvailable: imessageReactionsAvailable && extended,
     imessagePartReactionsAvailable: imessageReactionsAvailable && extended,
-    imessageRepliesAvailable,
-    imessagePartRepliesAvailable: imessageRepliesAvailable && extended,
+    repliesAvailable,
+    imessagePartRepliesAvailable: repliesAvailable && extended,
     imessageEditsAvailable: helper && (oneToOne || (extended && restoredGroup)),
     imessageUnsendsAvailable: helper && (oneToOne || (extended && restoredGroup)),
     imessageRemoteDeleteAvailable: helper && (oneToOne || narrowGroupTarget),

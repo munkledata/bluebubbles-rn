@@ -24,6 +24,7 @@ import {
   MessageTargetCapabilityUnknownError,
   MessageTargetUnavailableError,
   queuedMessageTarget,
+  targetsWholeRcsMessage,
   resolveMessageTarget,
   retireOutgoingWithinTransaction,
   retireUncertainOutgoingWithinTransaction,
@@ -470,7 +471,7 @@ export async function resendOutgoingRow(
           messageGuid: queuedTarget.messageGuid,
           partIndex: queuedTarget.partIndex,
           serverAuthorization,
-          allowRcsWholeMessage: row.kind === 'reaction' && isRcsChatGuid(row.chatGuid),
+          allowRcsWholeMessage: targetsWholeRcsMessage(row.kind) && isRcsChatGuid(row.chatGuid),
         }
       : null;
   const retireTarget = async (): Promise<ResendOutcome> =>
@@ -526,10 +527,13 @@ export async function resendOutgoingRow(
   if (queuedTarget.kind === 'invalid') return retireTarget();
 
   const textPayload = row.kind === 'text' ? (JSON.parse(row.payload) as TextPayload) : undefined;
-  // Old builds could persist a locally-threaded RCS text/media/contact send even though the
-  // Google Messages bridge discards that target. Never let a recovered row become an ordinary
-  // unthreaded send. Whole-message RCS reactions remain the only intentional exception.
-  if (queuedTarget.kind === 'target' && row.kind !== 'reaction' && isRcsChatGuid(row.chatGuid)) {
+  // Google Messages threads a text reply and a reaction to one whole message. It discards the
+  // target of a media or contact send, so such a recovered row never becomes an unthreaded send.
+  if (
+    queuedTarget.kind === 'target' &&
+    !targetsWholeRcsMessage(row.kind) &&
+    isRcsChatGuid(row.chatGuid)
+  ) {
     return retireTarget();
   }
   const authorizeTarget = async (): Promise<{ messageGuid: string; partIndex: number } | null> => {

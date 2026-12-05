@@ -4,6 +4,7 @@ import {
   resolveMessageTarget,
   type MessagePreview,
 } from '@db/repositories';
+import { isRcsChatGuid } from '@utils/chat';
 
 /** Read one exact reply preview without exposing a raw database handle to the route layer. */
 export function readMessagePreview(
@@ -12,14 +13,17 @@ export function readMessagePreview(
   partIndex: number,
 ): Promise<MessagePreview | null> {
   const db = getDatabase();
+  // An RCS reply answers one whole confirmed message; an iMessage reply answers an exact part.
+  const rcsChat = isRcsChatGuid(chatGuid);
   return resolveMessageTarget(db, {
     chatGuid,
     messageGuid,
     partIndex,
+    allowRcsWholeMessage: rcsChat,
     // This restored reply slice deliberately has no legacy part-zero compatibility path.
     serverAuthorization: { allowsLegacyPartZero: false, isCurrent: () => true },
   }).then(async (target) => {
-    if (target?.basis !== 'exact-topology') return null;
+    if (target?.basis !== (rcsChat ? 'rcs-whole-message' : 'exact-topology')) return null;
     const preview = await getMessagePreviewByGuid(
       db,
       chatGuid,

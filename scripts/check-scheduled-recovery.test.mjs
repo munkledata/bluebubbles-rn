@@ -302,12 +302,12 @@ test('rejects mutation or shadowing of the claimed row and handoff bindings', ()
 
 test('fails closed on RCS reply targets and retired rich text fields', () => {
   const rcsTarget =
-    '  if (target && isRcsChatGuid(args.chatGuid)) {\n' +
-    "    throw new Error('This server cannot send an RCS threaded reply.');\n" +
+    '  if (target && isRcsChatGuid(args.chatGuid) && target.partIndex !== 0) {\n' +
+    "    throw new Error('An RCS reply needs exact message part zero.');\n" +
     '  }\n';
   assertErrors(
     scheduledHandoffSourceErrors(replaceOnce(validSendServiceSource, rcsTarget, '')),
-    /RCS threaded target/,
+    /RCS reply target/,
   );
   const privateApiBarrier =
     '  if (hasRetiredRichFields) {\n' +
@@ -555,7 +555,7 @@ test('requires the guarded scheduled handoff and ordinary transaction owner', ()
     scheduledHandoffSourceErrors(
       replaceOnce(
         validSendServiceSource,
-        "          if (authorizedTarget && resolvedTarget?.basis !== 'exact-topology') {",
+        "          if (\n            authorizedTarget &&\n            resolvedTarget?.basis !== (rcsChat ? 'rcs-whole-message' : 'exact-topology')\n          ) {",
         '          if (false) {',
       ),
     ),
@@ -575,7 +575,7 @@ test('requires the guarded scheduled handoff and ordinary transaction owner', ()
     scheduledHandoffSourceErrors(
       replaceOnce(
         validSendServiceSource,
-        "    if (authorizedTarget && finalTarget?.basis !== 'exact-topology') {",
+        "    if (\n      authorizedTarget &&\n      finalTarget?.basis !== (rcsChat ? 'rcs-whole-message' : 'exact-topology')\n    ) {",
         '    if (false) {',
       ),
     ),

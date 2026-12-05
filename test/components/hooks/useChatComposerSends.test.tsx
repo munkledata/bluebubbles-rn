@@ -52,7 +52,7 @@ const CHAT = 'iMessage;-;+15550001111';
 const ALL_AVAILABLE: ChatComposerSendOptions['capabilities'] = {
   imessageScheduledAttachmentsAvailable: true,
   imessageEditsAvailable: true,
-  imessageRepliesAvailable: true,
+  repliesAvailable: true,
   imessageEffectsAvailable: true,
   imessageMentionsAvailable: true,
   mentionParticipants: [

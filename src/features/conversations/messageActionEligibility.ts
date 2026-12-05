@@ -3,6 +3,7 @@ import {
   isExactMessagePartTopology,
 } from '@core/messages/retraction';
 import { parseMessagePartTopology } from '@core/models';
+import { parseRcsMessageGuid } from '@core/rcs';
 import type { EnrichedMessage } from './useMessages';
 
 /**
@@ -26,6 +27,15 @@ export function canTargetReplyPartZero(msg: EnrichedMessage): boolean {
     (msg.senderService == null || msg.senderService === 'iMessage') &&
     isExactMessagePartTopology(topology) &&
     topology.currentParts.some((part) => part.index === 0)
+  );
+}
+
+/** An RCS reply answers one whole server-confirmed message of the chat's current pairing. */
+export function canTargetRcsReply(msg: EnrichedMessage, providerEpoch: string | null): boolean {
+  return (
+    providerEpoch !== null &&
+    !isAggregateRetractionTombstone(msg) &&
+    parseRcsMessageGuid(msg.guid)?.providerEpoch === providerEpoch
   );
 }
 

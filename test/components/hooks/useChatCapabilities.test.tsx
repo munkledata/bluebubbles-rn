@@ -70,7 +70,7 @@ describe('useChatCapabilities', () => {
       imessageScheduledAttachmentsAvailable: true,
       imessageCaptionFeaturesAvailable: true,
       imessageReactionsAvailable: true,
-      imessageRepliesAvailable: true,
+      repliesAvailable: true,
       imessageEditsAvailable: true,
       imessageUnsendsAvailable: true,
       imessageRemoteDeleteAvailable: true,
@@ -92,7 +92,7 @@ describe('useChatCapabilities', () => {
 
     const caps = await capabilitiesFor(ONE_TO_ONE, header({ guid: 'iMessage;-;+15559999999' }));
 
-    expect(caps.imessageRepliesAvailable).toBe(false);
+    expect(caps.repliesAvailable).toBe(false);
     expect(caps.imessageAttachmentFeaturesAvailable).toBe(false);
     expect(caps.attachmentFeaturesAvailable).toBe(false);
     expect(caps.contactCardAvailable).toBe(false);
@@ -104,7 +104,7 @@ describe('useChatCapabilities', () => {
 
     const caps = await capabilitiesFor(ONE_TO_ONE, header());
 
-    expect(caps.imessageRepliesAvailable).toBe(false);
+    expect(caps.repliesAvailable).toBe(false);
     expect(caps.imessageEditsAvailable).toBe(false);
     expect(caps.typingFeaturesAvailable).toBe(false);
   });
@@ -114,7 +114,7 @@ describe('useChatCapabilities', () => {
 
     const caps = await capabilitiesFor(ONE_TO_ONE, header());
 
-    expect(caps.imessageRepliesAvailable).toBe(true);
+    expect(caps.repliesAvailable).toBe(true);
     expect(caps.imessageAttachmentFeaturesAvailable).toBe(false);
     expect(caps.imessageVoiceAvailable).toBe(false);
     expect(caps.contactCardAvailable).toBe(false);
@@ -127,7 +127,7 @@ describe('useChatCapabilities', () => {
     const caps = await capabilitiesFor(ONE_TO_ONE, header({ participantCount: 2 }));
 
     expect(caps.imessageEffectsAvailable).toBe(false);
-    expect(caps.imessageRepliesAvailable).toBe(true);
+    expect(caps.repliesAvailable).toBe(true);
   });
 
   it('offers mentions and Mac remote delete, but not one-to-one features, in a proven group', async () => {
@@ -137,7 +137,7 @@ describe('useChatCapabilities', () => {
 
     expect(caps.imessageMentionsAvailable).toBe(true);
     expect(caps.imessageRemoteDeleteAvailable).toBe(true);
-    expect(caps.imessageRepliesAvailable).toBe(false);
+    expect(caps.repliesAvailable).toBe(false);
     expect(caps.mentionParticipants).toEqual([
       { address: 'ann@example.com', label: 'Ann' },
       { address: 'ben@example.com', label: 'Ben' },
@@ -206,7 +206,7 @@ describe('useChatCapabilities', () => {
       attachmentFeaturesAvailable: true,
       contactCardAvailable: true,
       currentLocationAvailable: false,
-      imessageRepliesAvailable: false,
+      repliesAvailable: true,
     });
 
     await act(async () => {

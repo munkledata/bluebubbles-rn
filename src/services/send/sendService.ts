@@ -124,10 +124,10 @@ export async function sendTextMessage(
         partIndex: targetPart.partIndex,
       }
     : null;
-  // The narrow helper command admits only plain-text replies to exact part zero in an existing DM.
-  // Reject stale/direct callers before capability lookup, durable admission, or scheduled handoff.
-  if (target && isRcsChatGuid(args.chatGuid)) {
-    throw new Error('This server cannot send an RCS threaded reply.');
+  // An RCS reply answers a whole message: Google Messages has no message parts. Reject any other
+  // part before capability lookup, durable admission, or scheduled handoff.
+  if (target && isRcsChatGuid(args.chatGuid) && target.partIndex !== 0) {
+    throw new Error('An RCS reply needs exact message part zero.');
   }
   // FP-006: a part > 0 reply is admitted only while the caller's capability already proves the
   // restored part-reply switch; the resolved capability is checked again below.
@@ -185,7 +185,9 @@ export async function sendTextMessage(
   const targetAuthorization = target
     ? Object.freeze({ allowsLegacyPartZero: false, isCurrent: capabilityGuard })
     : undefined;
-  const authorizedTarget = target ? { ...target, serverAuthorization: targetAuthorization } : null;
+  const authorizedTarget = target
+    ? { ...target, serverAuthorization: targetAuthorization, allowRcsWholeMessage: rcsChat }
+    : null;
   // FP-006: a group and/or part > 0 reply goes to the restored command only while every switch it
   // needs is on. A one-to-one part-zero reply needs none and stays on the reviewed path.
   const restoredReply =
@@ -194,7 +196,7 @@ export async function sendTextMessage(
       chatGuid: args.chatGuid,
       partIndex: target.partIndex,
     });
-  if (authorizedTarget) {
+  if (authorizedTarget && !rcsChat) {
     if (
       !restoredReply &&
       (!imessageHelperLive(capability.serverInfo) || authorizedTarget.partIndex !== 0)
@@ -247,7 +249,10 @@ export async function sendTextMessage(
           const resolvedTarget = authorizedTarget
             ? await resolveMessageTargetWithinTransaction(context, authorizedTarget)
             : null;
-          if (authorizedTarget && resolvedTarget?.basis !== 'exact-topology') {
+          if (
+            authorizedTarget &&
+            resolvedTarget?.basis !== (rcsChat ? 'rcs-whole-message' : 'exact-topology')
+          ) {
             throw new MessageTargetUnavailableError();
           }
           return insertOutgoingTextWithinTransaction(context, {
@@ -274,7 +279,10 @@ export async function sendTextMessage(
     const finalTarget = authorizedTarget
       ? await resolveMessageTarget(db, authorizedTarget, capabilityGuard)
       : null;
-    if (authorizedTarget && finalTarget?.basis !== 'exact-topology') {
+    if (
+      authorizedTarget &&
+      finalTarget?.basis !== (rcsChat ? 'rcs-whole-message' : 'exact-topology')
+    ) {
       await retireUnavailableMessageTarget(db, tempGuid, capabilityGuard);
       return { tempGuid };
     }
@@ -308,6 +316,7 @@ export async function sendTextMessage(
         );
     if (
       target &&
+      !rcsChat &&
       (typeof server.guid !== 'string' ||
         server.guid.trim().length === 0 ||
         server.guid.trim() !== server.guid ||

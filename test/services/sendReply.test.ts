@@ -295,3 +295,90 @@ describe('narrow one-to-one iMessage reply', () => {
     expect(transport.post).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('RCS inline reply', () => {
+  const RCS_PROVIDER_EPOCH = `gpe1_${'A'.repeat(43)}`;
+  const scoped = (prefix: string, sourceId: string): string =>
+    `${prefix}g1.${RCS_PROVIDER_EPOCH}.${Buffer.from(sourceId).toString('base64url')}`;
+  const RCS_CHAT_GUID = scoped('RCS;-;', 'thread-1');
+  const RCS_TARGET_GUID = scoped('rcs-', 'original');
+  const rcsCapability = fixedRcsCapabilitySource(
+    ServerInfo.parse({
+      version: '2.0.66',
+      rcs: true,
+      rcs_provider_epoch: RCS_PROVIDER_EPOCH,
+      supports_rcs_epoch_qualified_ids: true,
+    }),
+  );
+
+  async function seedRcsTarget(db: ReadDb): Promise<void> {
+    const handles = await upsertHandles(db, [{ address: '+15550001111' }]);
+    const chats = await upsertChats(
+      db,
+      [Chat.parse({ guid: RCS_CHAT_GUID, participants: [{ address: '+15550001111' }] })],
+      handles,
+    );
+    await upsertMessages(
+      db,
+      [Message.parse({ guid: RCS_TARGET_GUID, text: 'original', dateCreated: 100 })],
+      () => chats.get(RCS_CHAT_GUID)!,
+      handles,
+    );
+  }
+
+  it('posts the whole-message target and keeps the local thread originator', async () => {
+    const { db, raw } = await createTestDb();
+    await seedRcsTarget(db);
+    let body: Record<string, unknown> | undefined;
+    const transport = fakeHttp(async (json) => {
+      body = json as Record<string, unknown>;
+      return { guid: body.tempGuid };
+    });
+
+    const { tempGuid } = await sendTextMessage(
+      db,
+      transport.http,
+      { chatGuid: RCS_CHAT_GUID, text: 'Yes', selectedMessageGuid: RCS_TARGET_GUID, partIndex: 0 },
+      1_000,
+      undefined,
+      undefined,
+      undefined,
+      rcsCapability,
+    );
+
+    expect(body).toEqual(
+      expect.objectContaining({
+        chatGuid: RCS_CHAT_GUID,
+        text: 'Yes',
+        selectedMessageGuid: RCS_TARGET_GUID,
+        partIndex: 0,
+      }),
+    );
+    expect(
+      one(raw, 'SELECT thread_originator_guid AS target FROM messages WHERE guid = ?', tempGuid),
+    ).toEqual({ target: RCS_TARGET_GUID });
+  });
+
+  it('rejects a part above zero and a target that is not in the chat before any request', async () => {
+    const { db, raw } = await createTestDb();
+    await seedRcsTarget(db);
+    const transport = fakeHttp(async () => ({ guid: 'must-not-send' }));
+    const send = (selectedMessageGuid: string, partIndex: number) =>
+      sendTextMessage(
+        db,
+        transport.http,
+        { chatGuid: RCS_CHAT_GUID, text: 'Yes', selectedMessageGuid, partIndex },
+        1_000,
+        undefined,
+        undefined,
+        undefined,
+        rcsCapability,
+      );
+
+    await expect(send(RCS_TARGET_GUID, 1)).rejects.toThrow('exact message part zero');
+    await expect(send(scoped('rcs-', 'missing'), 0)).rejects.toThrow();
+
+    expect(transport.post).not.toHaveBeenCalled();
+    expect(one(raw, 'SELECT COUNT(*) AS count FROM outgoing_queue')).toEqual({ count: 0 });
+  });
+});

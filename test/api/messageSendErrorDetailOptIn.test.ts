@@ -222,3 +222,45 @@ describe('sendReaction acknowledgement id', () => {
     });
   });
 });
+
+describe('RCS text reply request', () => {
+  const epoch = `gpe1_${'A'.repeat(43)}`;
+  const chatGuid = `RCS;-;g1.${epoch}.${Buffer.from('thread').toString('base64url')}`;
+  const target = `rcs-g1.${epoch}.${Buffer.from('original').toString('base64url')}`;
+
+  it('carries the whole-message target with the ordinary RCS attempt fields', async () => {
+    const post = jest.fn<Promise<unknown>, [string, unknown, RequestOptions]>(async () => ({}));
+    const http = { post } as unknown as HttpClient;
+
+    await sendText(http, {
+      chatGuid,
+      tempGuid: 'temp-reply',
+      clientAttemptGeneration: 2,
+      message: 'Yes',
+      selectedMessageGuid: target,
+      partIndex: 0,
+    });
+
+    expect(post.mock.calls[0]?.[2].json).toEqual({
+      chatGuid,
+      tempGuid: 'temp-reply',
+      clientAttemptGeneration: 2,
+      method: 'apple-script',
+      text: 'Yes',
+      selectedMessageGuid: target,
+      partIndex: 0,
+    });
+  });
+
+  it('refuses a part above zero and a target that is not an RCS message', () => {
+    const http = { post: jest.fn() } as unknown as HttpClient;
+    const base = { chatGuid, tempGuid: 'temp-reply', message: 'Yes' };
+
+    expect(() => sendText(http, { ...base, selectedMessageGuid: target, partIndex: 1 })).toThrow(
+      'An RCS reply needs one exact RCS message',
+    );
+    expect(() =>
+      sendText(http, { ...base, selectedMessageGuid: 'iMessage-guid', partIndex: 0 }),
+    ).toThrow('An RCS reply needs one exact RCS message');
+  });
+});

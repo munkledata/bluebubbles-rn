@@ -158,7 +158,7 @@ function ChatScreenInner({
     imessageReactionsAvailable,
     imessageEmojiReactionsAvailable,
     imessagePartReactionsAvailable,
-    imessageRepliesAvailable,
+    repliesAvailable,
     imessagePartRepliesAvailable,
     imessageEditsAvailable,
     imessageUnsendsAvailable,
@@ -251,14 +251,13 @@ function ChatScreenInner({
     : null;
   if (
     replyTo !== null &&
-    (!imessageRepliesAvailable ||
-      ((replyTo.targetPartIndex ?? 0) !== 0 && !imessagePartRepliesAvailable))
+    (!repliesAvailable || ((replyTo.targetPartIndex ?? 0) !== 0 && !imessagePartRepliesAvailable))
   ) {
     // A live capability/header change revokes the composer target immediately.
     setReplyTo(null);
   }
   useEffect(() => {
-    if (!replyTargetGuid || !imessageRepliesAvailable) return;
+    if (!replyTargetGuid || !repliesAvailable) return;
     let alive = true;
     void runTrackedRealtimeWork(accountLease, async () => {
       const preview = await readMessagePreview(guid, replyTargetGuid, replyTargetPartIndex);
@@ -279,7 +278,7 @@ function ChatScreenInner({
   }, [
     accountLease,
     guid,
-    imessageRepliesAvailable,
+    repliesAvailable,
     replyTargetGuid,
     replyTargetPartIndex,
     replyTargetProof,
@@ -389,7 +388,7 @@ function ChatScreenInner({
     imessageReactionsAvailable,
     imessageEmojiReactionsAvailable,
     imessagePartReactionsAvailable,
-    imessageRepliesAvailable,
+    repliesAvailable,
     imessagePartRepliesAvailable,
     imessageEditsAvailable,
     imessageUnsendsAvailable,
@@ -417,7 +416,7 @@ function ChatScreenInner({
         selected.canReact === true &&
         (rcsInteractiveFeaturesAvailable || imessageReactionsAvailable),
       replyPartIndex:
-        imessageRepliesAvailable &&
+        repliesAvailable &&
         (selected.replyPartIndex === 0 ||
           (imessagePartRepliesAvailable && selected.replyPartIndex !== undefined))
           ? selected.replyPartIndex
@@ -431,7 +430,7 @@ function ChatScreenInner({
     };
   }, [
     imessageReactionsAvailable,
-    imessageRepliesAvailable,
+    repliesAvailable,
     imessagePartRepliesAvailable,
     imessageRemoteDeleteAvailable,
     imessageEditsAvailable,
@@ -839,7 +838,7 @@ function ChatScreenInner({
       }
       onCheckUnsend={searchOpen ? undefined : onCheckUnsend}
       onSwipeReply={
-        !searchOpen && imessageRepliesAvailable && selectedGuids == null ? onSwipeReply : undefined
+        !searchOpen && repliesAvailable && selectedGuids == null ? onSwipeReply : undefined
       }
       onRefresh={() => backfillChatUnlessDeleted(guid, accountLease)}
       onLoadOlder={onLoadOlder}
@@ -1088,7 +1087,7 @@ function ChatScreenInner({
         onCancelSend={onCancelSelected}
         onCopy={onCopySelected}
         onSelectText={onSelectTextSelected}
-        {...(imessageRepliesAvailable ? { onReply: onReplyToSelected } : {})}
+        {...(repliesAvailable ? { onReply: onReplyToSelected } : {})}
         {...(imessageEditsAvailable ? { onEdit: onEditSelected } : {})}
         {...(imessageUnsendsAvailable ? { onUnsend: onUnsendSelected } : {})}
         {...(imessageRemoteDeleteAvailable

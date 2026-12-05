@@ -1338,7 +1338,7 @@ describe('runOutgoingQueue', () => {
     expect(stateOf(raw, 'temp-rcs-manual-reply')).toBe('error');
   });
 
-  it('defensively retires a directly handed-off targeted RCS row without POST', async () => {
+  it('sends a recovered RCS text reply with its whole-message target', async () => {
     const { db, raw } = await createTestDb();
     const targetGuid = rcsMessageGuid('direct-reply-target');
     await seedWholeMessageRcsTarget(db, targetGuid);
@@ -1347,7 +1347,7 @@ describe('runOutgoingQueue', () => {
       tempGuid: 'temp-rcs-direct-reply',
       chatId: chatId!,
       chatGuid: RCS_CHAT_GUID,
-      text: 'must not send',
+      text: 'a reply',
       selectedMessageGuid: targetGuid,
       partIndex: 0,
       now: 1_000,
@@ -1363,14 +1363,14 @@ describe('runOutgoingQueue', () => {
       )
       .run();
     const row = await retryableRow(db, 2_000);
-    let posts = 0;
+    const bodies: unknown[] = [];
 
     await expect(
       resendOutgoingRow(
         db,
-        fakeHttp(async () => {
-          posts += 1;
-          return { guid: 'must-not-send' };
+        fakeHttp(async (json) => {
+          bodies.push(json);
+          return { guid: 'temp-rcs-direct-reply' };
         }),
         noAttachmentIo,
         row,
@@ -1381,11 +1381,14 @@ describe('runOutgoingQueue', () => {
         undefined,
         rcsAvailable,
       ),
-    ).resolves.toBe('unsendable');
+    ).resolves.toBe('sent');
 
-    expect(posts).toBe(0);
-    expect(attemptsOf(raw, 'temp-rcs-direct-reply')).toBe(OUTGOING_MAX_ATTEMPTS);
-    expect(stateOf(raw, 'temp-rcs-direct-reply')).toBe('error');
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({
+      chatGuid: RCS_CHAT_GUID,
+      selectedMessageGuid: targetGuid,
+      partIndex: 0,
+    });
   });
 
   it('retires a legacy iMessage reply without waiting for ServerInfo', async () => {

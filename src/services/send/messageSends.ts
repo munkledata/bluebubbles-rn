@@ -749,12 +749,14 @@ export function reply(
           chatGuid: snapshot.chatGuid,
           partIndex: snapshot.replyToPartIndex,
         });
+      const rcsReply = isRcsChatGuid(snapshot.chatGuid);
       if (
         snapshot.effectId !== undefined ||
-        isRcsChatGuid(snapshot.chatGuid) ||
         !capability?.isCurrent() ||
-        (!restoredReply &&
-          (snapshot.replyToPartIndex !== 0 || !imessageHelperLive(capability.serverInfo)))
+        (rcsReply
+          ? snapshot.replyToPartIndex !== 0 || capability.serverInfo?.rcs !== true
+          : !restoredReply &&
+            (snapshot.replyToPartIndex !== 0 || !imessageHelperLive(capability.serverInfo)))
       ) {
         throw new SendCapabilityUnavailableError();
       }

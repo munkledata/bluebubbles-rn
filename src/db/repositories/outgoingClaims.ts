@@ -30,6 +30,7 @@ import {
   isMessageTargetAvailableWithinTransaction,
   type MessageTargetServerAuthorization,
   queuedMessageTarget,
+  targetsWholeRcsMessage,
 } from './messageTargets';
 import { markMessageDeletedWithinTransaction } from './messages';
 
@@ -328,7 +329,9 @@ export function claimFailedOutgoingForRetryWithinTransaction(
       return { claim: 'unsendable' };
     }
     const unsupportedRcsReply =
-      queuedTarget.kind === 'target' && row.kind !== 'reaction' && isRcsChatGuid(row.chatGuid);
+      queuedTarget.kind === 'target' &&
+      !targetsWholeRcsMessage(row.kind) &&
+      isRcsChatGuid(row.chatGuid);
     const targetAvailable =
       !unsupportedRcsReply &&
       (queuedTarget.kind === 'none' ||
@@ -337,7 +340,7 @@ export function claimFailedOutgoingForRetryWithinTransaction(
             chatGuid: row.chatGuid,
             messageGuid: queuedTarget.messageGuid,
             partIndex: queuedTarget.partIndex,
-            allowRcsWholeMessage: row.kind === 'reaction' && isRcsChatGuid(row.chatGuid),
+            allowRcsWholeMessage: targetsWholeRcsMessage(row.kind) && isRcsChatGuid(row.chatGuid),
             serverAuthorization,
           }))));
     if (!targetAvailable) {

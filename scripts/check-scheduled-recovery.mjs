@@ -1102,13 +1102,13 @@ export function scheduledHandoffSourceErrors(source) {
     !isExactThrowGuard(
       rcsTargetStatement,
       sourceFile,
-      'target&&isRcsChatGuid(args.chatGuid)',
+      'target&&isRcsChatGuid(args.chatGuid)&&target.partIndex!==0',
       'Error',
-      'This server cannot send an RCS threaded reply.',
+      'An RCS reply needs exact message part zero.',
     )
   ) {
     errors.push(
-      'an RCS threaded target must be rejected exactly once immediately after target normalization and before capability lookup or durable admission',
+      'an RCS reply target must require exact message part zero immediately after target normalization and before capability lookup or durable admission',
     );
   }
   if (
@@ -1418,7 +1418,7 @@ export function scheduledHandoffSourceErrors(source) {
     !hasExactCompactText(
       authorizedTargetBinding.initializer,
       sourceFile,
-      'target ? { ...target, serverAuthorization: targetAuthorization } : null',
+      'target ? { ...target, serverAuthorization: targetAuthorization, allowRcsWholeMessage: rcsChat } : null',
     )
   ) {
     errors.push(
@@ -1428,8 +1428,12 @@ export function scheduledHandoffSourceErrors(source) {
   if (
     !replyProofStatement ||
     !ts.isIfStatement(replyProofStatement) ||
-    !ts.isIdentifier(replyProofStatement.expression) ||
-    replyProofStatement.expression.text !== 'authorizedTarget' ||
+    // The iMessage proof below does not apply to an RCS reply, which answers one whole message.
+    !hasExactCompactText(
+      replyProofStatement.expression,
+      sourceFile,
+      'authorizedTarget && !rcsChat',
+    ) ||
     !replyProofBlock ||
     !ts.isBlock(replyProofBlock) ||
     replyProofBlock.statements.length !== 5 ||
@@ -1716,7 +1720,7 @@ export function scheduledHandoffSourceErrors(source) {
         const resolvedTarget = authorizedTarget
           ? await resolveMessageTargetWithinTransaction(context, authorizedTarget)
           : null;
-        if (authorizedTarget && resolvedTarget?.basis !== 'exact-topology') {
+        if (authorizedTarget && resolvedTarget?.basis !== (rcsChat ? 'rcs-whole-message' : 'exact-topology')) {
           throw new MessageTargetUnavailableError();
         }
         return insertOutgoingTextWithinTransaction(context, {
@@ -1951,7 +1955,7 @@ export function scheduledHandoffSourceErrors(source) {
     !hasExactCompactText(
       finalTargetGuardStatement,
       sourceFile,
-      `if (authorizedTarget && finalTarget?.basis !== 'exact-topology') {
+      `if (authorizedTarget && finalTarget?.basis !== (rcsChat ? 'rcs-whole-message' : 'exact-topology')) {
         await retireUnavailableMessageTarget(db, tempGuid, capabilityGuard);
         return { tempGuid };
       }`,
@@ -2053,6 +2057,7 @@ export function scheduledHandoffSourceErrors(source) {
       sourceFile,
       `if (
         target &&
+        !rcsChat &&
         (typeof server.guid !== 'string' ||
           server.guid.trim().length === 0 ||
           server.guid.trim() !== server.guid ||

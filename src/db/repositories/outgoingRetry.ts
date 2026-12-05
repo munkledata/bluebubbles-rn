@@ -19,6 +19,7 @@ import {
 import {
   isMessageTargetAvailableWithinTransaction,
   queuedMessageTarget,
+  targetsWholeRcsMessage,
   type MessageTargetServerAuthorization,
 } from './messageTargets';
 import {
@@ -828,7 +829,7 @@ export function claimOutgoingForSendWithinTransaction(
     const queuedTarget = queuedMessageTarget(claimed.kind, claimed.payload);
     const unsupportedRcsReply =
       queuedTarget.kind === 'target' &&
-      claimed.kind !== 'reaction' &&
+      !targetsWholeRcsMessage(claimed.kind) &&
       isRcsChatGuid(claimed.chatGuid);
     const targetAvailable =
       !unsupportedRcsReply &&
@@ -838,7 +839,8 @@ export function claimOutgoingForSendWithinTransaction(
             chatGuid: claimed.chatGuid,
             messageGuid: queuedTarget.messageGuid,
             partIndex: queuedTarget.partIndex,
-            allowRcsWholeMessage: claimed.kind === 'reaction' && isRcsChatGuid(claimed.chatGuid),
+            allowRcsWholeMessage:
+              targetsWholeRcsMessage(claimed.kind) && isRcsChatGuid(claimed.chatGuid),
             serverAuthorization,
           }))));
     if (!targetAvailable) {

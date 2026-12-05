@@ -41,7 +41,7 @@ export interface ChatComposerSendOptions {
     ChatCapabilities,
     | 'imessageScheduledAttachmentsAvailable'
     | 'imessageEditsAvailable'
-    | 'imessageRepliesAvailable'
+    | 'repliesAvailable'
     | 'imessageEffectsAvailable'
     | 'imessageMentionsAvailable'
     | 'mentionParticipants'
@@ -72,7 +72,7 @@ export function useChatComposerSends({
   const {
     imessageScheduledAttachmentsAvailable,
     imessageEditsAvailable,
-    imessageRepliesAvailable,
+    repliesAvailable,
     imessagePartRepliesAvailable = false,
     imessageEffectsAvailable,
     imessageMentionsAvailable,
@@ -191,7 +191,7 @@ export function useChatComposerSends({
         // Part 0 is the reviewed target; a higher part only while restored part replies are on.
         const replyToPartIndex = target.targetPartIndex;
         if (
-          !imessageRepliesAvailable ||
+          !repliesAvailable ||
           replyToPartIndex === undefined ||
           (replyToPartIndex !== 0 && !imessagePartRepliesAvailable)
         ) {
@@ -259,7 +259,7 @@ export function useChatComposerSends({
       guid,
       imessageEditsAvailable,
       imessagePartRepliesAvailable,
-      imessageRepliesAvailable,
+      repliesAvailable,
       replyTo,
       setEditing,
       setReplyTo,

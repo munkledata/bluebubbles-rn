@@ -98,7 +98,7 @@ async function mount(messages: EnrichedMessage[], flags: Flags) {
       imessageReactionsAvailable: true,
       imessageEmojiReactionsAvailable: false,
       imessagePartReactionsAvailable: flags.partReactions,
-      imessageRepliesAvailable: true,
+      repliesAvailable: true,
       imessagePartRepliesAvailable: flags.partReplies,
       setReplyTo,
     });

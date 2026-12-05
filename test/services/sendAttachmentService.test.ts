@@ -60,7 +60,7 @@ let dummyHttp!: HttpClient;
 dummyHttp = {
   get: async () => ({
     ...RCS_CAPABILITY_FIELDS,
-    server_version: '2.0.65',
+    server_version: '2.0.66',
   }),
   pinTransport: () => dummyHttp,
   isTransportCurrent: () => true,
@@ -1395,7 +1395,7 @@ describe('sendImageMessage', () => {
     modernHttp = {
       get: async () => ({
         ...RCS_CAPABILITY_FIELDS,
-        server_version: '2.0.65',
+        server_version: '2.0.66',
         supports_rcs_send_attempt_ownership: true,
       }),
       pinTransport: () => modernHttp,

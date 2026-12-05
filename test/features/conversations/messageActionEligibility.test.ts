@@ -1,4 +1,5 @@
 import {
+  canTargetRcsReply,
   currentPartCount,
   imessageReactionPartIndex,
   pressedPartIndex,
@@ -135,5 +136,18 @@ describe('whole-message rules without a pressed part (unchanged)', () => {
     expect(imessageReactionPartIndex(msg, true)).toBe(1);
     expect(replyTargetPartIndex(msg, false)).toBeUndefined();
     expect(replyTargetPartIndex(msg, true)).toBe(1);
+  });
+});
+
+describe('canTargetRcsReply', () => {
+  const epoch = `gpe1_${'A'.repeat(43)}`;
+  const otherEpoch = `gpe1_${'B'.repeat(42)}A`;
+  const guid = `rcs-g1.${epoch}.${Buffer.from('m1').toString('base64url')}`;
+
+  it('admits a confirmed message of the current pairing only', () => {
+    expect(canTargetRcsReply(message(undefined, { guid, senderService: 'RCS' }), epoch)).toBe(true);
+    expect(canTargetRcsReply(message(undefined, { guid }), otherEpoch)).toBe(false);
+    expect(canTargetRcsReply(message(undefined, { guid }), null)).toBe(false);
+    expect(canTargetRcsReply(message(undefined, { guid: 'temp-1' }), epoch)).toBe(false);
   });
 });

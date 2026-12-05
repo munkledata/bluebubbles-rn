@@ -51,6 +51,7 @@ import {
   currentPartCount,
   imessageReactionPartIndex,
   pressedPartIndex,
+  canTargetRcsReply,
   replyTargetPartIndex,
   type MessagePressTarget,
 } from './messageActionEligibility';
@@ -204,7 +205,7 @@ export interface MessageActionsArgs {
   /** FP-006: a tapback may target the message's one remaining part above part 0. */
   imessagePartReactionsAvailable?: boolean;
   /** Proven existing one-to-one chat plus live narrow helper reply capability. */
-  imessageRepliesAvailable?: boolean;
+  repliesAvailable?: boolean;
   /** FP-006: a reply may target the message's one remaining part above part 0. */
   imessagePartRepliesAvailable?: boolean;
   /** Proven existing one-to-one chat plus live narrow helper edit capability. */
@@ -242,7 +243,7 @@ export function useMessageActions({
   imessageReactionsAvailable = false,
   imessageEmojiReactionsAvailable = false,
   imessagePartReactionsAvailable = false,
-  imessageRepliesAvailable = false,
+  repliesAvailable = false,
   imessagePartRepliesAvailable = false,
   imessageEditsAvailable = false,
   imessageUnsendsAvailable = false,
@@ -282,6 +283,16 @@ export function useMessageActions({
     return current;
   };
 
+  // The part a reply to this message targets: part 0 of a whole RCS message, or the exact iMessage
+  // part. Undefined when the message cannot be replied to.
+  const replyPartOf = useCallback(
+    (msg: EnrichedMessage, pressedPart?: number): number | undefined => {
+      if (isRcsChatGuid(guid)) return canTargetRcsReply(msg, rcsProviderEpoch) ? 0 : undefined;
+      return replyTargetPartIndex(msg, imessagePartRepliesAvailable, pressedPart);
+    },
+    [guid, imessagePartRepliesAvailable, rcsProviderEpoch],
+  );
+
   // Long-press a bubble → open the local-action menu (plus RCS reactions). Stable so the
   // memoized message rows aren't re-rendered by a fresh closure each render.
   const onLongPressMessage = useCallback(
@@ -300,9 +311,7 @@ export function useMessageActions({
           ? imessageReactionPartIndex(msg, imessagePartReactionsAvailable, pressedPart)
           : undefined;
       const imessageReaction = imessageReactionPart !== undefined;
-      const replyPartIndex = imessageRepliesAvailable
-        ? replyTargetPartIndex(msg, imessagePartRepliesAvailable, pressedPart)
-        : undefined;
+      const replyPartIndex = repliesAvailable ? replyPartOf(msg, pressedPart) : undefined;
       // On a message with several parts only this part's own tapbacks count as yours here, so
       // choosing one again removes it from the part that actually has it.
       const onTargetPart = (reaction: EnrichedMessage['reactions'][number]): boolean =>
@@ -385,9 +394,9 @@ export function useMessageActions({
       imessageEditsAvailable,
       imessageEmojiReactionsAvailable,
       imessagePartReactionsAvailable,
-      imessagePartRepliesAvailable,
       imessageReactionsAvailable,
-      imessageRepliesAvailable,
+      replyPartOf,
+      repliesAvailable,
       imessageRemoteDeleteAvailable,
       imessageUnsendsAvailable,
       rcsEnabled,
@@ -397,23 +406,22 @@ export function useMessageActions({
 
   const onSwipeReply = useCallback(
     (msg: EnrichedMessage): void => {
-      if (!imessageRepliesAvailable || !setReplyTo) return;
-      const partIndex = replyTargetPartIndex(msg, imessagePartRepliesAvailable);
+      if (!repliesAvailable || !setReplyTo) return;
+      const partIndex = replyPartOf(msg);
       if (partIndex === undefined) return;
       setReplyTo(replyPreviewOf(msg, partIndex));
     },
-    [imessagePartRepliesAvailable, imessageRepliesAvailable, setReplyTo],
+    [repliesAvailable, replyPartOf, setReplyTo],
   );
 
   const onReplyToSelected = (): void => {
     const current = currentSelectedMessage();
     if (
-      !imessageRepliesAvailable ||
+      !repliesAvailable ||
       !setReplyTo ||
       selected?.replyPartIndex === undefined ||
       !current ||
-      replyTargetPartIndex(current, imessagePartRepliesAvailable, selected.pressedPartIndex) !==
-        selected.replyPartIndex
+      replyPartOf(current, selected.pressedPartIndex) !== selected.replyPartIndex
     ) {
       return;
     }
@@ -1120,7 +1128,7 @@ export function useMessageActions({
     onSelectTextSelected,
     onLongPressMessage,
     onDoubleTapMessage,
-    ...(imessageRepliesAvailable ? { onSwipeReply, onReplyToSelected } : {}),
+    ...(repliesAvailable ? { onSwipeReply, onReplyToSelected } : {}),
     ...(imessageEditsAvailable ? { onEditSelected } : {}),
     ...(imessageUnsendsAvailable ? { onUnsendSelected, onCheckUnsend } : {}),
     ...(imessageRemoteDeleteAvailable ? { onRemoteDeleteSelected } : {}),

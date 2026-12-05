@@ -29,10 +29,15 @@ export interface ExactMessageTarget {
   readonly messageGuid: string;
   readonly partIndex: number;
   readonly partKind?: MessageTargetPartKind;
-  /** Reaction-only opt-in: RCS addresses one confirmed message, not an Apple message part. */
+  /** Reaction and text-reply opt-in: RCS addresses one confirmed message, not an Apple part. */
   readonly allowRcsWholeMessage?: boolean;
   /** Current, revision-bound ServerInfo proof for the legacy no-topology compatibility case. */
   readonly serverAuthorization?: MessageTargetServerAuthorization;
+}
+
+/** The queued kinds Google Messages can thread to one whole RCS message: a tapback or a text reply. */
+export function targetsWholeRcsMessage(kind: string): boolean {
+  return kind === 'reaction' || kind === 'text';
 }
 
 export interface ExplicitMessageTargetPart {
@@ -157,9 +162,9 @@ export function resolveMessageTargetWithinTransaction(
     if (row.retractionState === 'fully-retracted' || row.retractionState === 'unknown') return null;
     if (row.dateRetracted != null && row.retractionState !== 'partial') return null;
 
-    // Google Messages reactions address the whole RCS message and expose no Apple part topology.
-    // This exception is explicit and reaction-only at every caller; it must never authorize a
-    // threaded reply, edit, unsend, attachment reply, or an arbitrary/noncanonical message id.
+    // Google Messages reactions and text replies address the whole RCS message and expose no Apple
+    // part topology. This exception is explicit at every caller; it must never authorize an edit,
+    // unsend, attachment reply, or an arbitrary/noncanonical message id.
     if (target.allowRcsWholeMessage === true) {
       if (
         !isRcsChatGuid(target.chatGuid) ||

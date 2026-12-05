@@ -159,7 +159,7 @@ jest.mock('@/services/send/rcsAttemptCapability', () => ({
     (info: { server_version?: string } | null, isCurrent: () => boolean) =>
       info
         ? {
-            allowsLegacyPartZero: info.server_version !== '2.0.65',
+            allowsLegacyPartZero: info.server_version !== '2.0.66',
             isCurrent,
           }
         : undefined,
@@ -846,7 +846,7 @@ describe('handleNotificationAction — love (tapback)', () => {
     });
     mockResolveRcsAttemptOwnership.mockResolvedValueOnce({
       attemptAware: true,
-      serverInfo: { ...RCS_SERVER_INFO, server_version: '2.0.65' },
+      serverInfo: { ...RCS_SERVER_INFO, server_version: '2.0.66' },
     });
 
     await handleNotificationAction(
@@ -875,7 +875,7 @@ describe('handleNotificationAction — love (tapback)', () => {
     useSessionStore.setState({ serverInfo: null });
     mockResolveRcsAttemptOwnership.mockResolvedValueOnce({
       attemptAware: true,
-      serverInfo: { private_api: false, rcs: false, server_version: '2.0.65' },
+      serverInfo: { private_api: false, rcs: false, server_version: '2.0.66' },
     });
 
     await handleNotificationAction(

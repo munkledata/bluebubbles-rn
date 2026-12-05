@@ -5,7 +5,11 @@ import { SYNC_WITH_QUERY } from '@core/config/constants';
 import { utf8Decode, utf8Encode } from '@utils/bytes';
 import { graphemeBoundaries } from '@utils/grapheme';
 import { isSupportedIMessageEffectId } from '@core/effects';
-import { looksLikeRcsMessageGuid } from '@core/rcs/providerIdentity';
+import {
+  looksLikeRcsChatGuid,
+  looksLikeRcsMessageGuid,
+  parseRcsMessageGuid,
+} from '@core/rcs/providerIdentity';
 import { ApiError } from '../errors';
 import type { HttpClient } from '../http';
 
@@ -483,6 +487,30 @@ export function sendText(
   const hasReplyPart = params.partIndex !== undefined;
   if (hasReplyGuid !== hasReplyPart) {
     throw new Error('An iMessage reply needs both an exact message GUID and part index.');
+  }
+  if (hasReplyGuid && looksLikeRcsChatGuid(params.chatGuid)) {
+    // An RCS reply is an ordinary RCS text that names the whole message it answers.
+    if (
+      params.partIndex !== 0 ||
+      parseRcsMessageGuid(params.selectedMessageGuid) === null ||
+      params.effectId !== undefined ||
+      params.subject !== undefined ||
+      params.mentions !== undefined
+    ) {
+      throw new Error('An RCS reply needs one exact RCS message and plain text.');
+    }
+    return http.post('/message/text', SendAck, {
+      captureErrorDetail: true,
+      json: {
+        chatGuid: params.chatGuid,
+        tempGuid: params.tempGuid,
+        clientAttemptGeneration: params.clientAttemptGeneration,
+        method: 'apple-script',
+        text: params.message,
+        selectedMessageGuid: params.selectedMessageGuid,
+        partIndex: 0,
+      },
+    });
   }
   if (hasReplyGuid) {
     if (

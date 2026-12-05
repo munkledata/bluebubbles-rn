@@ -69,7 +69,7 @@ const EXTENDED_GROUP_KEYS = [
   'imessageReactionsAvailable',
   'imessageEmojiReactionsAvailable',
   'imessagePartReactionsAvailable',
-  'imessageRepliesAvailable',
+  'repliesAvailable',
   'imessagePartRepliesAvailable',
   'imessageEditsAvailable',
   'imessageUnsendsAvailable',
