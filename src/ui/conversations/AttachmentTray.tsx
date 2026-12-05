@@ -44,7 +44,9 @@ export const ATTACHMENT_TRAY_HEIGHT = 104;
 const THUMB = 84;
 const INITIAL_THUMBS = 8;
 const TRAY_ASSETS = 40;
-const TRAY_MAX_PAGES = 5;
+// A large auto-save backlog can hold hundreds of the newest files, so read well past it.
+const TRAY_PAGE_SIZE = 120;
+const TRAY_MAX_PAGES = 8;
 
 function isGatorAlbumAsset(asset: MediaLibrary.Asset): boolean {
   let path = asset.uri;
@@ -221,7 +223,7 @@ export function AttachmentTray({
       let after: string | undefined;
       for (let page = 0; page < TRAY_MAX_PAGES && own.length < TRAY_ASSETS; page += 1) {
         const result = await MediaLibrary.getAssetsAsync({
-          first: TRAY_ASSETS,
+          first: TRAY_PAGE_SIZE,
           after,
           mediaType,
           // Newest first by when the file last changed, which Android always records. "Date
