@@ -58,15 +58,15 @@ const SHARE_ON_NEW_INTENT_CAPTURE =
 // These packages carry local patches, so their versions are pinned here and listed in
 // package.json `expo.install.exclude` (otherwise `expo install --check` fails CI on every upstream
 // patch release). Upgrade one by moving its version, its patches/ file and this constant together.
-const EXPO_BACKGROUND_TASK_VERSION = '58.0.12';
-const EXPO_TASK_MANAGER_VERSION = '58.0.13';
+const EXPO_BACKGROUND_TASK_VERSION = '58.0.14';
+const EXPO_TASK_MANAGER_VERSION = '58.0.15';
 const UNIMODULES_APP_LOADER_VERSION = '58.0.2';
-const EXPO_FILE_SYSTEM_VERSION = '58.0.13';
-const EXPO_ROUTER_VERSION = '58.0.30';
-const EXPO_SHARING_VERSION = '58.0.22';
+const EXPO_FILE_SYSTEM_VERSION = '58.0.16';
+const EXPO_ROUTER_VERSION = '58.0.34';
+const EXPO_SHARING_VERSION = '58.0.24';
 const REACT_NATIVE_SCREENS_VERSION = '4.30.1';
-const EXPO_MODULES_CORE_VERSION = '58.0.30';
-const EXPO_VERSION = '58.0.23';
+const EXPO_MODULES_CORE_VERSION = '58.2.1';
+const EXPO_VERSION = '58.1.1';
 const REACT_NATIVE_SCREENS_RANGE = '4.30.1';
 const PATCH_PACKAGE_VERSION = '8.0.1';
 const EXPO_BACKGROUND_TASK_PATCH_PATH = `patches/expo-background-task+${EXPO_BACKGROUND_TASK_VERSION}.patch`;
@@ -364,11 +364,11 @@ export function validateExpoBackgroundTaskRetryBridge({
   return errors;
 }
 
-function hasNativeOwnedTaskKeeper(source, path, partialPatchContext = false) {
+function hasNativeOwnedTaskKeeper(source) {
   if (typeof source !== 'string') return false;
   const ts = loadTypeScript();
-  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
-  if (!partialPatchContext && file.parseDiagnostics.length > 0) return false;
+  const file = ts.createSourceFile('TaskManager.ts', source, ts.ScriptTarget.Latest, true);
+  if (file.parseDiagnostics.length > 0) return false;
   const registrations = [];
   function visit(node) {
     if (
@@ -388,7 +388,6 @@ function hasNativeOwnedTaskKeeper(source, path, partialPatchContext = false) {
   const statement = call.parent;
   const block = statement.parent;
   const condition = block.parent;
-  const type = path === EXPO_TASK_MANAGER_SOURCE_PATH ? '<void>' : '';
   return (
     ts.isExpressionStatement(statement) &&
     ts.isBlock(block) &&
@@ -399,7 +398,7 @@ function hasNativeOwnedTaskKeeper(source, path, partialPatchContext = false) {
     !condition.elseStatement &&
     condition.expression.getText(file).replace(/\s+/g, '') === "Platform.OS==='android'" &&
     call.getText(file).replace(/\s+/g, '') ===
-      `AppRegistry.registerHeadlessTask('expo-task-manager',()=>()=>newPromise${type}(()=>{}))`
+      "AppRegistry.registerHeadlessTask('expo-task-manager',()=>()=>newPromise(()=>{}))"
   );
 }
 
@@ -593,8 +592,6 @@ export function validateExpoTaskManagerPreJsSettlement({
     EXPO_TASKS_REPOSITORY_PATH,
     EXPO_BARE_TASKS_REPOSITORY_PATH,
     EXPO_MANAGED_TASKS_REPOSITORY_PATH,
-    EXPO_TASK_MANAGER_SOURCE_PATH,
-    EXPO_TASK_MANAGER_RUNTIME_PATH,
   ].sort();
   const patchHeaders =
     typeof patchSource === 'string'
@@ -606,7 +603,7 @@ export function validateExpoTaskManagerPreJsSettlement({
     JSON.stringify(patchedPaths) !== JSON.stringify(expectedPatchPaths)
   ) {
     errors.push(
-      `${EXPO_TASK_MANAGER_PATCH_PATH} must patch only the ten reviewed source/test files`,
+      `${EXPO_TASK_MANAGER_PATCH_PATH} must patch only the eight reviewed source/test files`,
     );
   }
 
@@ -633,21 +630,9 @@ export function validateExpoTaskManagerPreJsSettlement({
     [EXPO_TASK_MANAGER_SOURCE_PATH, taskManagerSource],
     [EXPO_TASK_MANAGER_RUNTIME_PATH, taskManagerRuntimeSource],
   ]) {
-    const patchSection = patchSource
-      ?.split(/(?=^diff --git )/m)
-      .find((section) => section.startsWith(`diff --git a/${path} b/${path}\n`));
-    const patchAfter = patchSection
-      ?.split('\n')
-      .filter((line) => line.startsWith(' ') || (line.startsWith('+') && !line.startsWith('+++')))
-      .map((line) => line.slice(1))
-      .join('\n');
-    if (
-      !hasNativeOwnedTaskKeeper(source, path) ||
-      !hasNativeOwnedTaskKeeper(patchAfter, path, true)
-    ) {
-      errors.push(
-        `${path} and its patch must retain one Android timer keeper until native completion`,
-      );
+    // Upstream 58.0.15 ships the never-settling keeper itself, so it is checked as installed.
+    if (!hasNativeOwnedTaskKeeper(source)) {
+      errors.push(`${path} must retain one Android timer keeper until native completion`);
     }
   }
 
@@ -856,16 +841,12 @@ export function validateExpoRouterPredictiveBackBridge({
     errors.push(`${EXPO_ROUTER_PATCH_PATH} must patch only the reviewed experimental stack file`);
   }
 
+  // Upstream 58.0.34 paints the scene with the navigation theme itself; only the header repair is local.
   const patchMarkers = [
-    '+function _useTheme() {',
-    '+    const data = require("../../react-navigation/core/theming/useTheme");',
-    '+    const { colors } = (0, _useTheme().useTheme)();',
-    '+                        backgroundColor: colors.background',
     '+            headerConfigProps.hidden === true ? null : /*#__PURE__*/ (0, _jsxruntime().jsx)(_reactnativescreens.StackV5.HeaderConfig, {',
-    "-        backgroundColor: 'white'",
   ];
   if (patchMarkers.some((marker) => !patchSource?.includes(marker))) {
-    errors.push(`${EXPO_ROUTER_PATCH_PATH} must carry the reviewed theme and header repairs`);
+    errors.push(`${EXPO_ROUTER_PATCH_PATH} must carry the reviewed header repair`);
   }
   if (
     patchSource?.includes('StackActions.pop()') ||
@@ -1086,7 +1067,7 @@ export function validateExpoRouterPredictiveBackBridge({
     errors.push('installed experimental stack must pop the exact prevented route itself');
   }
   if (
-    !experimentalStackSource?.includes('const { colors } = (0, _useTheme().useTheme)();') ||
+    !experimentalStackSource?.includes('const { colors } = (0, _native.useTheme)();') ||
     !experimentalStackSource.includes('backgroundColor: colors.background') ||
     experimentalStackSource.includes("backgroundColor: 'white'")
   ) {

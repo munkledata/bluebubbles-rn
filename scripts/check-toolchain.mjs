@@ -26,13 +26,13 @@ export const REQUIRED_EAS_GRADLE_COMMANDS = Object.freeze({
   production: `:app:bundleRelease -PreactNativeArchitectures=${REQUIRED_ANDROID_ARCHITECTURES.production}`,
 });
 export const REQUIRED_NATIVE_BOUNDARY_PINS = Object.freeze({
-  '@op-engineering/op-sqlite': '19.0.5',
-  '@react-native-firebase/app': '27.1.0',
-  '@react-native-firebase/messaging': '27.1.0',
+  '@op-engineering/op-sqlite': '19.0.7',
+  '@react-native-firebase/app': '27.2.0',
+  '@react-native-firebase/messaging': '27.2.0',
   '@shopify/flash-list': '2.3.3',
-  'drizzle-orm': '0.45.2',
+  'drizzle-orm': '0.45.4',
   'react-native-maps': '1.29.11',
-  'react-native-notify-kit': '10.10.0',
+  'react-native-notify-kit': '10.10.2',
 });
 export const FORBIDDEN_NATIVE_BOUNDARY_PACKAGES = Object.freeze([
   'expo-share-intent',

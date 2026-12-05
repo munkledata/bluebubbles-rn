@@ -340,11 +340,11 @@ const redirectContainmentPackageJson = {
   main: 'index.js',
   scripts: { postinstall: 'patch-package --error-on-fail' },
   dependencies: {
-    'expo-background-task': '58.0.12',
-    'expo-file-system': '58.0.13',
-    'expo-router': '~58.0.30',
-    'expo-sharing': '~58.0.22',
-    'expo-task-manager': '58.0.13',
+    'expo-background-task': '58.0.14',
+    'expo-file-system': '58.0.16',
+    'expo-router': '~58.0.34',
+    'expo-sharing': '~58.0.24',
+    'expo-task-manager': '58.0.15',
     'react-native-screens': '4.30.1',
   },
   devDependencies: { 'patch-package': '8.0.1' },
@@ -366,22 +366,22 @@ const redirectContainmentPackageLock = {
   packages: {
     '': {
       dependencies: {
-        'expo-background-task': '58.0.12',
-        'expo-file-system': '58.0.13',
-        'expo-router': '~58.0.30',
-        'expo-sharing': '~58.0.22',
-        'expo-task-manager': '58.0.13',
+        'expo-background-task': '58.0.14',
+        'expo-file-system': '58.0.16',
+        'expo-router': '~58.0.34',
+        'expo-sharing': '~58.0.24',
+        'expo-task-manager': '58.0.15',
         'react-native-screens': '4.30.1',
       },
       devDependencies: { 'patch-package': '8.0.1' },
     },
-    'node_modules/expo-background-task': { version: '58.0.12' },
-    'node_modules/expo-file-system': { version: '58.0.13' },
-    'node_modules/expo-router': { version: '58.0.30' },
-    'node_modules/expo-sharing': { version: '58.0.22' },
-    'node_modules/expo': { version: '58.0.23' },
-    'node_modules/expo-modules-core': { version: '58.0.30' },
-    'node_modules/expo-task-manager': { version: '58.0.13' },
+    'node_modules/expo-background-task': { version: '58.0.14' },
+    'node_modules/expo-file-system': { version: '58.0.16' },
+    'node_modules/expo-router': { version: '58.0.34' },
+    'node_modules/expo-sharing': { version: '58.0.24' },
+    'node_modules/expo': { version: '58.1.1' },
+    'node_modules/expo-modules-core': { version: '58.2.1' },
+    'node_modules/expo-task-manager': { version: '58.0.15' },
     'node_modules/react-native-screens': { version: '4.30.1' },
     'node_modules/unimodules-app-loader': { version: '58.0.2' },
     'node_modules/patch-package': { version: '8.0.1' },
@@ -491,10 +491,10 @@ return Result.retry()
 `;
 const taskManagerKeeperSource = `
 if (Platform.OS === 'android') {
-  AppRegistry.registerHeadlessTask('expo-task-manager', () => () => new Promise<void>(() => {}));
+  AppRegistry.registerHeadlessTask('expo-task-manager', () => () => new Promise(() => {}));
 }
 `;
-const taskManagerKeeperRuntimeSource = taskManagerKeeperSource.replace('<void>', '');
+const taskManagerKeeperRuntimeSource = taskManagerKeeperSource;
 const taskManagerSettlementPatchSource = `
 diff --git a/node_modules/expo-task-manager/android/build.gradle b/node_modules/expo-task-manager/android/build.gradle
 diff --git a/node_modules/expo-task-manager/android/src/main/java/expo/modules/taskmanager/TaskManagerModule.kt b/node_modules/expo-task-manager/android/src/main/java/expo/modules/taskmanager/TaskManagerModule.kt
@@ -515,18 +515,6 @@ diff --git a/node_modules/expo-task-manager/android/src/main/java/expo/modules/t
 +  boolean removeEventForAppScopeKey(String appScopeKey, Bundle body);
 diff --git a/node_modules/expo-task-manager/android/src/main/java/expo/modules/taskmanager/repository/BareTasksAndEventsRepository.java b/node_modules/expo-task-manager/android/src/main/java/expo/modules/taskmanager/repository/BareTasksAndEventsRepository.java
 diff --git a/node_modules/expo-task-manager/android/src/main/java/expo/modules/taskmanager/repository/ManagedTasksAndEventsRepository.java b/node_modules/expo-task-manager/android/src/main/java/expo/modules/taskmanager/repository/ManagedTasksAndEventsRepository.java
-diff --git a/node_modules/expo-task-manager/src/TaskManager.ts b/node_modules/expo-task-manager/src/TaskManager.ts
-${taskManagerKeeperSource
-  .trim()
-  .split('\n')
-  .map((line) => `+${line}`)
-  .join('\n')}
-diff --git a/node_modules/expo-task-manager/build/TaskManager.js b/node_modules/expo-task-manager/build/TaskManager.js
-${taskManagerKeeperRuntimeSource
-  .trim()
-  .split('\n')
-  .map((line) => `+${line}`)
-  .join('\n')}
 `;
 const taskManagerUtilsSource = `
 if (task == null) {
@@ -666,7 +654,7 @@ function redirectContainmentInput(overrides = {}) {
 
 function uploadFilenameInput() {
   return {
-    patchSource: readFileSync(join(ROOT, 'patches/expo-file-system+58.0.13.patch'), 'utf8'),
+    patchSource: readFileSync(join(ROOT, 'patches/expo-file-system+58.0.16.patch'), 'utf8'),
     ...Object.fromEntries(
       Object.entries(UPLOAD_FILENAME_SOURCE_PATHS).map(([key, path]) => [
         key,
@@ -678,7 +666,7 @@ function uploadFilenameInput() {
 
 function uploadAdditionalFilesInput() {
   return {
-    patchSource: readFileSync(join(ROOT, 'patches/expo-file-system+58.0.13.patch'), 'utf8'),
+    patchSource: readFileSync(join(ROOT, 'patches/expo-file-system+58.0.16.patch'), 'utf8'),
     ...Object.fromEntries(
       Object.entries(UPLOAD_ADDITIONAL_FILES_SOURCE_PATHS).map(([key, path]) => [
         key,
@@ -704,7 +692,7 @@ const PATCHED_REGISTRY_EXCERPT = `
 function launchStateInput() {
   return {
     packageLock: JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8')),
-    patchSource: readFileSync(join(ROOT, 'patches/expo-modules-core+58.0.30.patch'), 'utf8'),
+    patchSource: readFileSync(join(ROOT, 'patches/expo-modules-core+58.2.1.patch'), 'utf8'),
     registrySource: PATCHED_REGISTRY_EXCERPT,
   };
 }
@@ -745,7 +733,7 @@ const PATCHED_WRAPPER_EXCERPT = `
 function resultWaitInput() {
   return {
     packageLock: JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8')),
-    patchSource: readFileSync(join(ROOT, 'patches/expo+58.0.23.patch'), 'utf8'),
+    patchSource: readFileSync(join(ROOT, 'patches/expo+58.1.1.patch'), 'utf8'),
     wrapperSource: PATCHED_WRAPPER_EXCERPT,
   };
 }
@@ -903,8 +891,8 @@ function backgroundExecutionInput() {
         readFileSync(join(ROOT, path), 'utf8'),
       ]),
     ),
-    backgroundPatch: readFileSync(join(ROOT, 'patches/expo-background-task+58.0.12.patch'), 'utf8'),
-    taskManagerPatch: readFileSync(join(ROOT, 'patches/expo-task-manager+58.0.13.patch'), 'utf8'),
+    backgroundPatch: readFileSync(join(ROOT, 'patches/expo-background-task+58.0.14.patch'), 'utf8'),
+    taskManagerPatch: readFileSync(join(ROOT, 'patches/expo-task-manager+58.0.15.patch'), 'utf8'),
   };
 }
 
@@ -987,7 +975,7 @@ function writeRedirectContainmentFixture(root) {
     shareMainActivitySource,
   );
   writeFileSync(
-    join(root, 'patches/expo-file-system+58.0.13.patch'),
+    join(root, 'patches/expo-file-system+58.0.16.patch'),
     uploadFilenameInput().patchSource,
   );
   for (const path of new Set([
@@ -998,11 +986,11 @@ function writeRedirectContainmentFixture(root) {
     writeFileSync(join(root, path), readFileSync(join(ROOT, path), 'utf8'));
   }
   writeFileSync(
-    join(root, 'patches/expo-background-task+58.0.12.patch'),
+    join(root, 'patches/expo-background-task+58.0.14.patch'),
     backgroundTaskRetryPatchSource,
   );
   writeFileSync(
-    join(root, 'patches/expo-task-manager+58.0.13.patch'),
+    join(root, 'patches/expo-task-manager+58.0.15.patch'),
     taskManagerSettlementPatchSource,
   );
   writeFileSync(
@@ -1014,12 +1002,12 @@ function writeRedirectContainmentFixture(root) {
     taskManagerKeeperRuntimeSource,
   );
   writeFileSync(
-    join(root, 'patches/expo-router+58.0.30.patch'),
-    readFileSync(join(ROOT, 'patches/expo-router+58.0.30.patch'), 'utf8'),
+    join(root, 'patches/expo-router+58.0.34.patch'),
+    readFileSync(join(ROOT, 'patches/expo-router+58.0.34.patch'), 'utf8'),
   );
   writeFileSync(
-    join(root, 'patches/expo-sharing+58.0.22.patch'),
-    readFileSync(join(ROOT, 'patches/expo-sharing+58.0.22.patch'), 'utf8'),
+    join(root, 'patches/expo-sharing+58.0.24.patch'),
+    readFileSync(join(ROOT, 'patches/expo-sharing+58.0.24.patch'), 'utf8'),
   );
   mkdirSync(dirname(join(root, EXPO_SHARING_MODULE_FIXTURE_PATH)), { recursive: true });
   writeFileSync(
@@ -1027,14 +1015,14 @@ function writeRedirectContainmentFixture(root) {
     readFileSync(join(ROOT, EXPO_SHARING_MODULE_FIXTURE_PATH), 'utf8'),
   );
   writeFileSync(
-    join(root, 'patches/expo-modules-core+58.0.30.patch'),
-    readFileSync(join(ROOT, 'patches/expo-modules-core+58.0.30.patch'), 'utf8'),
+    join(root, 'patches/expo-modules-core+58.2.1.patch'),
+    readFileSync(join(ROOT, 'patches/expo-modules-core+58.2.1.patch'), 'utf8'),
   );
   mkdirSync(dirname(join(root, EXPO_MODULES_CORE_REGISTRY_FIXTURE_PATH)), { recursive: true });
   writeFileSync(join(root, EXPO_MODULES_CORE_REGISTRY_FIXTURE_PATH), PATCHED_REGISTRY_EXCERPT);
   writeFileSync(
-    join(root, 'patches/expo+58.0.23.patch'),
-    readFileSync(join(ROOT, 'patches/expo+58.0.23.patch'), 'utf8'),
+    join(root, 'patches/expo+58.1.1.patch'),
+    readFileSync(join(ROOT, 'patches/expo+58.1.1.patch'), 'utf8'),
   );
   mkdirSync(dirname(join(root, EXPO_DELEGATE_WRAPPER_FIXTURE_PATH)), { recursive: true });
   writeFileSync(join(root, EXPO_DELEGATE_WRAPPER_FIXTURE_PATH), PATCHED_WRAPPER_EXCERPT);
@@ -1101,8 +1089,8 @@ function writeRedirectContainmentFixture(root) {
   // Lifetime guards inspect installed production code and its corresponding durable patch.
   for (const path of [
     ...Object.values(BACKGROUND_EXECUTION_SOURCE_PATHS),
-    'patches/expo-background-task+58.0.12.patch',
-    'patches/expo-task-manager+58.0.13.patch',
+    'patches/expo-background-task+58.0.14.patch',
+    'patches/expo-task-manager+58.0.15.patch',
   ]) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), readFileSync(join(ROOT, path), 'utf8'));
@@ -1314,7 +1302,7 @@ test('guards the expo-sharing self-share settlement against drift', () => {
   const currentInput = () => ({
     packageJson: JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')),
     packageLock: JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8')),
-    patchSource: readFileSync(join(ROOT, 'patches/expo-sharing+58.0.22.patch'), 'utf8'),
+    patchSource: readFileSync(join(ROOT, 'patches/expo-sharing+58.0.24.patch'), 'utf8'),
     moduleSource: readFileSync(join(ROOT, EXPO_SHARING_MODULE_FIXTURE_PATH), 'utf8'),
   });
 
@@ -1324,23 +1312,23 @@ test('guards the expo-sharing self-share settlement against drift', () => {
     {
       label: 'loose version range',
       mutate(input) {
-        input.packageJson.dependencies['expo-sharing'] = '^58.0.22';
+        input.packageJson.dependencies['expo-sharing'] = '^58.0.24';
       },
-      error: /expo-sharing must remain pinned to ~58\.0\.22/,
+      error: /expo-sharing must remain pinned to ~58\.0\.24/,
     },
     {
       label: 'lock root range',
       mutate(input) {
-        input.packageLock.packages[''].dependencies['expo-sharing'] = '~58.0.23';
+        input.packageLock.packages[''].dependencies['expo-sharing'] = '~58.0.25';
       },
       error: /package-lock root must pin expo-sharing/,
     },
     {
       label: 'resolved version moved past the patch',
       mutate(input) {
-        input.packageLock.packages['node_modules/expo-sharing'].version = '58.0.23';
+        input.packageLock.packages['node_modules/expo-sharing'].version = '58.0.25';
       },
-      error: /package-lock must resolve expo-sharing 58\.0\.22/,
+      error: /package-lock must resolve expo-sharing 58\.0\.24/,
     },
     {
       label: 'prebuilt AAR instead of the patched source',
@@ -1403,7 +1391,7 @@ test('guards the Expo Router predictive-Back bridge against drift', () => {
     packageJson: JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')),
     packageLock: JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8')),
     appConfigSource: readFileSync(join(ROOT, 'app.config.ts'), 'utf8'),
-    patchSource: readFileSync(join(ROOT, 'patches/expo-router+58.0.30.patch'), 'utf8'),
+    patchSource: readFileSync(join(ROOT, 'patches/expo-router+58.0.34.patch'), 'utf8'),
     experimentalStackSource: readFileSync(
       join(
         ROOT,
@@ -1587,16 +1575,6 @@ test('guards the Expo Router predictive-Back bridge against drift', () => {
           '\ndiff --git a/node_modules/expo-router/build/other.js b/node_modules/expo-router/build/other.js\n';
       },
       error: 'must patch only the reviewed experimental stack file',
-    },
-    {
-      label: 'durable theme patch',
-      mutate(input) {
-        input.patchSource = input.patchSource.replace(
-          '+    const { colors } = (0, _useTheme().useTheme)();\n',
-          '',
-        );
-      },
-      error: 'must carry the reviewed theme and header repairs',
     },
     {
       label: 'SDK 57 pop redispatch reintroduced',
@@ -1817,7 +1795,7 @@ test('guards the source-built Expo background-task retry bridge against drift', 
     validateExpoBackgroundTaskRetryBridge({
       packageJson: JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')),
       packageLock: JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8')),
-      patchSource: readFileSync(join(ROOT, 'patches/expo-background-task+58.0.12.patch'), 'utf8'),
+      patchSource: readFileSync(join(ROOT, 'patches/expo-background-task+58.0.14.patch'), 'utf8'),
       schedulerSource: readFileSync(
         join(
           ROOT,
@@ -1840,7 +1818,7 @@ test('guards the source-built Expo background-task retry bridge against drift', 
     {
       label: 'dependency pin',
       mutate(input) {
-        input.packageJson.dependencies['expo-background-task'] = '~58.0.12';
+        input.packageJson.dependencies['expo-background-task'] = '~58.0.14';
       },
       error: 'must be pinned exactly',
     },
@@ -2081,7 +2059,7 @@ test('guards Expo task-manager pre-JavaScript failure settlement against drift',
     validateExpoTaskManagerPreJsSettlement({
       packageJson: JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')),
       packageLock: JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8')),
-      patchSource: readFileSync(join(ROOT, 'patches/expo-task-manager+58.0.13.patch'), 'utf8'),
+      patchSource: readFileSync(join(ROOT, 'patches/expo-task-manager+58.0.15.patch'), 'utf8'),
       utilsSource: readFileSync(
         join(
           ROOT,
@@ -2133,7 +2111,7 @@ test('guards Expo task-manager pre-JavaScript failure settlement against drift',
     {
       label: 'dependency pin',
       mutate(input) {
-        input.packageJson.dependencies['expo-task-manager'] = '~58.0.13';
+        input.packageJson.dependencies['expo-task-manager'] = '~58.0.15';
       },
       error: 'must be pinned exactly',
     },
@@ -2190,13 +2168,13 @@ test('guards Expo task-manager pre-JavaScript failure settlement against drift',
         input.patchSource +=
           '\ndiff --git a/node_modules/expo-task-manager/android/build/generated.txt b/node_modules/expo-task-manager/android/build/generated.txt\n';
       },
-      error: 'must patch only the ten reviewed source/test files',
+      error: 'must patch only the eight reviewed source/test files',
     },
     {
       label: 'source keeper finishes early',
       mutate(input) {
         input.taskManagerSource = input.taskManagerSource.replace(
-          '() => () => new Promise<void>(() => {})',
+          '() => () => new Promise(() => {})',
           '() => async () => {}',
         );
       },
@@ -2206,16 +2184,6 @@ test('guards Expo task-manager pre-JavaScript failure settlement against drift',
       label: 'shipped runtime keeper finishes early',
       mutate(input) {
         input.taskManagerRuntimeSource = input.taskManagerRuntimeSource.replace(
-          '() => () => new Promise(() => {})',
-          '() => async () => {}',
-        );
-      },
-      error: 'must retain one Android timer keeper until native completion',
-    },
-    {
-      label: 'runtime correction absent from durable patch',
-      mutate(input) {
-        input.patchSource = input.patchSource.replace(
           '() => () => new Promise(() => {})',
           '() => async () => {}',
         );
@@ -2411,21 +2379,21 @@ test('rejects drift anywhere in the Expo file-system redirect containment chain'
     {
       label: 'dependency pin',
       mutate(input) {
-        input.packageJson.dependencies['expo-file-system'] = '~58.0.13';
+        input.packageJson.dependencies['expo-file-system'] = '~58.0.16';
       },
       error: 'expo-file-system must be pinned exactly',
     },
     {
       label: 'lockfile resolution',
       mutate(input) {
-        input.packageLock.packages['node_modules/expo-file-system'].version = '58.0.12';
+        input.packageLock.packages['node_modules/expo-file-system'].version = '58.0.15';
       },
       error: 'package-lock must resolve expo-file-system',
     },
     {
       label: 'lockfile root dependency pin',
       mutate(input) {
-        input.packageLock.packages[''].dependencies['expo-file-system'] = '~58.0.13';
+        input.packageLock.packages[''].dependencies['expo-file-system'] = '~58.0.16';
       },
       error: 'package-lock root must pin expo-file-system exactly',
     },

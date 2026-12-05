@@ -101,7 +101,7 @@ const OPSQLITE_ERROR_SOURCE =
   'node_modules/@op-engineering/op-sqlite/android/src/main/java/com/op/sqlite/OPSQLiteModule.kt';
 const OPSQLITE_ERROR_SOURCE_CONTRACT =
   '19fd6c5d556265486d54ff0cec879be737887492e8edbb41a9961d487542075a';
-const OPSQLITE_ERROR_PATCH = 'patches/@op-engineering+op-sqlite+19.0.5.patch';
+const OPSQLITE_ERROR_PATCH = 'patches/@op-engineering+op-sqlite+19.0.7.patch';
 const OPSQLITE_ERROR_PATCH_CONTRACT =
   'f049572160392502d57ab295527bab79a09bd1be781f135989a5a0a2c1acd633';
 const NATIVE_LOG_METHODS = new Set(['d', 'e', 'i', 'println', 'v', 'w', 'wtf']);
@@ -2015,10 +2015,10 @@ export function findNativeErrorPrivacyFindings({ root = process.cwd() } = {}) {
     read('node_modules/@op-engineering/op-sqlite/package.json') || '{}',
   );
   if (
-    packageJson.dependencies?.['@op-engineering/op-sqlite'] !== '19.0.5' ||
-    installedSqlitePackage.version !== '19.0.5'
+    packageJson.dependencies?.['@op-engineering/op-sqlite'] !== '19.0.7' ||
+    installedSqlitePackage.version !== '19.0.7'
   ) {
-    errors.push('native error privacy requires pinned op-sqlite 19.0.5');
+    errors.push('native error privacy requires pinned op-sqlite 19.0.7');
   }
   if (normalizedSourceHash(read(OPSQLITE_ERROR_SOURCE)) !== OPSQLITE_ERROR_SOURCE_CONTRACT) {
     errors.push(`native error privacy source contract changed: ${OPSQLITE_ERROR_SOURCE}`);

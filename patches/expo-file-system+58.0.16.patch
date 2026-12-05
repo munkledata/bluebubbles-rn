@@ -1,5 +1,5 @@
 diff --git a/node_modules/expo-file-system/android/build.gradle b/node_modules/expo-file-system/android/build.gradle
-index 3b1270b..1121dab 100644
+index 7e75f61..67d4430 100644
 --- a/node_modules/expo-file-system/android/build.gradle
 +++ b/node_modules/expo-file-system/android/build.gradle
 @@ -28,6 +28,7 @@ dependencies {
@@ -11,10 +11,10 @@ index 3b1270b..1121dab 100644
  
    if (project.findProject(':expo-modules-test-core')) {
 diff --git a/node_modules/expo-file-system/android/src/main/java/expo/modules/filesystem/legacy/FileSystemLegacyModule.kt b/node_modules/expo-file-system/android/src/main/java/expo/modules/filesystem/legacy/FileSystemLegacyModule.kt
-index 4626dac..b17b659 100644
+index f6b7d93..16ec236 100644
 --- a/node_modules/expo-file-system/android/src/main/java/expo/modules/filesystem/legacy/FileSystemLegacyModule.kt
 +++ b/node_modules/expo-file-system/android/src/main/java/expo/modules/filesystem/legacy/FileSystemLegacyModule.kt
-@@ -878,17 +878,26 @@ open class FileSystemLegacyModule : Module() {
+@@ -882,17 +882,26 @@ open class FileSystemLegacyModule : Module() {
      val fileUri = Uri.parse(slashifyFilePath(fileUriString))
      ensurePermission(fileUri, FilePermissionService.Permission.READ)
      fileUri.checkIfFileExists()
@@ -43,7 +43,7 @@ index 4626dac..b17b659 100644
      return when (options.uploadType) {
        FileSystemUploadType.BINARY_CONTENT -> {
          decorator.decorate(file.asRequestBody(null))
-@@ -903,8 +912,17 @@ open class FileSystemLegacyModule : Module() {
+@@ -907,8 +916,17 @@ open class FileSystemLegacyModule : Module() {
          val mimeType: String = options.mimeType ?: URLConnection.guessContentTypeFromName(file.name)
  
          val fieldName = options.fieldName ?: file.name
@@ -63,7 +63,7 @@ index 4626dac..b17b659 100644
        }
      }
    }
-@@ -996,6 +1014,8 @@ open class FileSystemLegacyModule : Module() {
+@@ -1004,6 +1022,8 @@ open class FileSystemLegacyModule : Module() {
            .connectTimeout(60, TimeUnit.SECONDS)
            .readTimeout(60, TimeUnit.SECONDS)
            .writeTimeout(60, TimeUnit.SECONDS)
@@ -574,7 +574,7 @@ index 0000000..469c982
 +  }
 +}
 diff --git a/node_modules/expo-file-system/build/legacy/FileSystem.types.d.ts b/node_modules/expo-file-system/build/legacy/FileSystem.types.d.ts
-index 2bc953f..1a8a5a8 100644
+index 444a1f7..7504d55 100644
 --- a/node_modules/expo-file-system/build/legacy/FileSystem.types.d.ts
 +++ b/node_modules/expo-file-system/build/legacy/FileSystem.types.d.ts
 @@ -111,6 +111,14 @@ export type UploadOptionsMultipart = {
@@ -593,7 +593,7 @@ index 2bc953f..1a8a5a8 100644
       * The MIME type of the provided file. If not provided, the module will try to guess it based on the extension.
       */
 diff --git a/node_modules/expo-file-system/src/legacy/FileSystem.types.ts b/node_modules/expo-file-system/src/legacy/FileSystem.types.ts
-index 8a0b807..a7b6089 100644
+index a76145f..2131806 100644
 --- a/node_modules/expo-file-system/src/legacy/FileSystem.types.ts
 +++ b/node_modules/expo-file-system/src/legacy/FileSystem.types.ts
 @@ -121,6 +121,10 @@ export type UploadOptionsMultipart = {

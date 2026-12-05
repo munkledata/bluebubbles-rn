@@ -631,7 +631,7 @@ not make route-time registration safe: the background callback must still reach 
 evaluation.
 
 **Body-tap occurrence ownership (2026-09-30 source fix):** the pinned
-`patches/react-native-notify-kit+10.10.0.patch` mints one `pressOccurrenceId` at native body-press
+`patches/react-native-notify-kit+10.10.2.patch` mints one `pressOccurrenceId` at native body-press
 receipt, outside `notification.data`. A process UUID plus atomic increasing sequence is shared by
 the PRESS event and sticky initial event; Kotlin explicitly forwards it to foreground/headless
 JavaScript. The Activity-intent fallback stays tokenless. A second real press on an identical

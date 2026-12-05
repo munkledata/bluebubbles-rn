@@ -68,12 +68,12 @@ notices have not yet been approved; that review is a gate for broader distributi
 `;
 
 export const LEGAL_INVENTORY_SUMMARY = Object.freeze({
-  productionPackageRecords: 1281,
-  uniquePackageVersions: 976,
+  productionPackageRecords: 1267,
+  uniquePackageVersions: 978,
   assetFiles: 13,
   pendingAssetProvenance: 13,
   localComponents: 15,
-  dependencyLockSha256: '8d0a3a523bb5bef423f4ec81cdf4c13bdb092930e35c6d15ff85c5ddd49b9d3f',
-  unresolvedPackageRecords: 203,
+  dependencyLockSha256: '5877cbdb4cf9f2d405f9a48594d90076e81549329016b1c32ca551ab71232775',
+  unresolvedPackageRecords: 202,
   exactAabCoverage: false,
 } as const);

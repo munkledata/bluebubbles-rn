@@ -39,7 +39,7 @@ const nativeErrorPrivacyFiles = [
   'package.json',
   'node_modules/@op-engineering/op-sqlite/package.json',
   'node_modules/@op-engineering/op-sqlite/android/src/main/java/com/op/sqlite/OPSQLiteModule.kt',
-  'patches/@op-engineering+op-sqlite+19.0.5.patch',
+  'patches/@op-engineering+op-sqlite+19.0.7.patch',
 ];
 const { applyStartupPrivacy } = withStartupPrivacy;
 const { applyWebSocketRedirectPolicy } = withNoWebSocketRedirects;
@@ -1120,7 +1120,7 @@ test('pins op-sqlite release exception containment to the app flag, installed so
   assert.deepEqual(findNativeErrorPrivacyFindings({ root: fixtureRoot }), []);
   const sourcePath =
     'node_modules/@op-engineering/op-sqlite/android/src/main/java/com/op/sqlite/OPSQLiteModule.kt';
-  const patchPath = 'patches/@op-engineering+op-sqlite+19.0.5.patch';
+  const patchPath = 'patches/@op-engineering+op-sqlite+19.0.7.patch';
   const appFlag =
     '(reactApplicationContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0';
   const cases = [
@@ -1154,13 +1154,13 @@ test('pins op-sqlite release exception containment to the app flag, installed so
       'package.json',
       (source) =>
         source.replace(
-          '"@op-engineering/op-sqlite": "19.0.5"',
-          '"@op-engineering/op-sqlite": "^19.0.5"',
+          '"@op-engineering/op-sqlite": "19.0.7"',
+          '"@op-engineering/op-sqlite": "^19.0.7"',
         ),
     ],
     [
       'node_modules/@op-engineering/op-sqlite/package.json',
-      (source) => source.replace('"version": "19.0.5"', '"version": "19.0.6"'),
+      (source) => source.replace('"version": "19.0.7"', '"version": "19.0.8"'),
     ],
   ];
   for (const [path, mutate] of cases) {

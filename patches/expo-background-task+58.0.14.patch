@@ -1,5 +1,5 @@
 diff --git a/node_modules/expo-background-task/android/build.gradle b/node_modules/expo-background-task/android/build.gradle
-index 5a0fc04..6f1b3c7 100644
+index 0bb9458..670904a 100644
 --- a/node_modules/expo-background-task/android/build.gradle
 +++ b/node_modules/expo-background-task/android/build.gradle
 @@ -20,4 +20,5 @@ dependencies {

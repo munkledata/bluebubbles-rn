@@ -1,0 +1,15 @@
+diff --git a/node_modules/expo-router/build/layouts/experimental-stack/ExperimentalStackView.js b/node_modules/expo-router/build/layouts/experimental-stack/ExperimentalStackView.js
+index f8bedfa..813e64b 100644
+--- a/node_modules/expo-router/build/layouts/experimental-stack/ExperimentalStackView.js
++++ b/node_modules/expo-router/build/layouts/experimental-stack/ExperimentalStackView.js
+@@ -189,7 +189,9 @@ function ScreenView({ routeKey, routeName, descriptor, options, backgroundColor,
+                 ],
+                 children: descriptor.render()
+             }),
+-            /*#__PURE__*/ (0, _jsxruntime().jsx)(_reactnativescreens.StackV5.HeaderConfig, {
++            // Gator: a hidden header gets no native HeaderConfig at all, so the screen keeps its full
++            // height instead of reserving an invisible header area.
++            headerConfigProps.hidden === true ? null : /*#__PURE__*/ (0, _jsxruntime().jsx)(_reactnativescreens.StackV5.HeaderConfig, {
+                 ...headerConfigProps
+             })
+         ]

@@ -1,7 +1,8 @@
 diff --git a/node_modules/expo-sharing/android/src/main/java/expo/modules/sharing/SharingModule.kt b/node_modules/expo-sharing/android/src/main/java/expo/modules/sharing/SharingModule.kt
+index 471b340..3a65e21 100644
 --- a/node_modules/expo-sharing/android/src/main/java/expo/modules/sharing/SharingModule.kt
 +++ b/node_modules/expo-sharing/android/src/main/java/expo/modules/sharing/SharingModule.kt
-@@ -83,6 +83,14 @@
+@@ -84,6 +84,14 @@ class SharingModule : Module() {
          pendingPromise = null
        }
      }

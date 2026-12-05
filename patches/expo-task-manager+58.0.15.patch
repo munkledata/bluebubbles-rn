@@ -1,5 +1,5 @@
 diff --git a/node_modules/expo-task-manager/android/build.gradle b/node_modules/expo-task-manager/android/build.gradle
-index 69ac161..2e0267b 100644
+index 0dddec7..d884ae1 100644
 --- a/node_modules/expo-task-manager/android/build.gradle
 +++ b/node_modules/expo-task-manager/android/build.gradle
 @@ -19,6 +19,7 @@ dependencies {
@@ -56,7 +56,7 @@ index 29351d8..a9c0d14 100644
        task.execute(data, null, callback);
      }
 diff --git a/node_modules/expo-task-manager/android/src/main/java/expo/modules/taskmanager/TaskService.java b/node_modules/expo-task-manager/android/src/main/java/expo/modules/taskmanager/TaskService.java
-index 94e95b2..681343d 100644
+index 21b5e82..681343d 100644
 --- a/node_modules/expo-task-manager/android/src/main/java/expo/modules/taskmanager/TaskService.java
 +++ b/node_modules/expo-task-manager/android/src/main/java/expo/modules/taskmanager/TaskService.java
 @@ -16,6 +16,7 @@ import org.json.JSONObject;
@@ -67,15 +67,18 @@ index 94e95b2..681343d 100644
  import java.util.HashMap;
  import java.util.List;
  import java.util.Map;
-@@ -58,6 +59,7 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
+@@ -58,9 +59,7 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
    private static final String TAG = "TaskService";
    private static final String SHARED_PREFERENCES_NAME = "TaskManagerModule";
    private static final int MAX_TASK_EXECUTION_TIME_MS = 15000; // 15 seconds
+-  // Upper bound for the headless task that keeps JS timers alive, in case no finish path runs.
+-  // Matches the 10 minutes JobScheduler gives a job.
+-  private static final long HEADLESS_TASK_TIMEOUT_MS = 10 * 60 * 1000;
 +  private static final Object sTaskExecutionLock = new Object();
  
    private WeakReference<Context> mContextRef;
    private TaskManagerUtilsInterface mTaskManagerUtils;
-@@ -75,10 +77,37 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
+@@ -78,10 +77,37 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
  
    // Map of callbacks for task execution events. Schema: { "<eventId>": TaskExecutionCallback }
    private static final Map<String, TaskExecutionCallback> sTaskCallbacks = new HashMap<>();
@@ -116,7 +119,7 @@ index 94e95b2..681343d 100644
  
    public TaskService(Context context) {
      super();
-@@ -208,41 +237,97 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
+@@ -211,41 +237,97 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
    @Override
    public void notifyTaskFinished(String taskName, final String appScopeKey, Map<String, Object> response) {
      String eventId = (String) response.get("eventId");
@@ -234,7 +237,7 @@ index 94e95b2..681343d 100644
        return;
      }
  
-@@ -252,21 +337,36 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
+@@ -255,21 +337,36 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
      boolean isHeadless = isStartedByHeadlessLoader(appScopeKey);
      Map<String, WeakReference<TaskManagerInterface>> taskManagers = isHeadless ? sHeadlessTaskManagers : sTaskManagers;
  
@@ -280,7 +283,7 @@ index 94e95b2..681343d 100644
      if (!isHeadless) {
        // Maybe update app url in user defaults. It might change only in non-headless mode.
        maybeUpdateAppUrlForAppScopeKey(appUrl, appScopeKey);
-@@ -378,66 +478,155 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
+@@ -381,76 +478,155 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
  
    public void executeTask(TaskInterface task, Bundle data, Error error, TaskExecutionCallback callback) {
      String appScopeKey = task.getAppScopeKey();
@@ -378,22 +381,30 @@ index 94e95b2..681343d 100644
 -    // We need to add event's body to the queue from which events will be executed once the task manager is ready.
 -    if (!mTasksAndEventsRepository.hasEvents(appScopeKey)) {
 -      mTasksAndEventsRepository.putEvents(appScopeKey, new ArrayList<>());
-+    HeadlessAppLoader appLoader = getAppLoader();
+-    }
+-    mTasksAndEventsRepository.putEventForAppScopeKey(appScopeKey, body);
+-
+-    // getAppLoader() returns null when the service has no context or the
+-    // "react-native-headless" loader is not registered. Keep the event queued:
+-    // it is executed once the app's task manager registers.
+     HeadlessAppLoader appLoader = getAppLoader();
+-    if (appLoader == null) {
+-      Log.w(TAG, "Headless app loader is not available, the task event for '" + appScopeKey + "' stays queued.");
 +    Context context = mContextRef.get();
 +    if (appLoader == null || context == null) {
 +      Log.e(TAG, "Headless app loader is unavailable; completing pending tasks with failure.");
 +      finishPendingTaskExecutionWithFailure(appScopeKey, eventId, body);
-+      return;
+       return;
      }
--    mTasksAndEventsRepository.putEventForAppScopeKey(appScopeKey, body);
  
--    getAppLoader().loadApp(mContextRef.get(),
+-    appLoader.loadApp(mContextRef.get(),
 -      new HeadlessAppLoader.Params(appScopeKey, task.getAppUrl()),
 -      () -> {
 -      },
 -      success -> {
 -        if (!success) {
 -          sEvents.remove(appScopeKey);
+-          maybeFinishHeadlessTask(appScopeKey);
 -          mTasksAndEventsRepository.removeEvents(appScopeKey);
 +    // Register with HeadlessJsTaskContext to keep JS timers alive while
 +    // the app is backgrounded. Resolve the loader first so an unavailable native bootstrap does
@@ -401,7 +412,9 @@ index 94e95b2..681343d 100644
 +    if (headlessStartToken != null) {
 +      maybeStartHeadlessTask(appScopeKey, headlessStartToken);
 +    }
-+
+ 
+-          // Host unreachable? Unregister all tasks for that app.
+-          unregisterAllTasksForAppScopeKey(appScopeKey);
 +    try {
 +      appLoader.loadApp(context,
 +        new HeadlessAppLoader.Params(appScopeKey, task.getAppUrl()),
@@ -414,7 +427,7 @@ index 94e95b2..681343d 100644
 +            Log.e(TAG, "Headless app load failed; completing pending tasks with failure.");
 +            finishPendingTaskExecutionWithFailure(appScopeKey, eventId, body);
 +          }
-+        }
+         }
 +      );
 +    } catch (Exception e) {
 +      Log.e(TAG, "Headless app loader threw before JavaScript dispatch; completing pending tasks with failure.", e);
@@ -442,24 +455,22 @@ index 94e95b2..681343d 100644
 +    synchronized (sTaskExecutionLock) {
 +      if (pendingBody != null && !mTasksAndEventsRepository.removeEventForAppScopeKey(appScopeKey, pendingBody)) {
 +        return;
-+      }
+       }
+-    );
 +
 +      // A manager which synchronously entered JS may throw only after JS retained the event.
 +      // Its real continuation, not native failure settlement, owns that retained execution.
 +      if (sRetainedExecutions.containsKey(eventId)) return;
 +      sExecutionManagers.remove(eventId);
- 
--          // Host unreachable? Unregister all tasks for that app.
--          unregisterAllTasksForAppScopeKey(appScopeKey);
++
 +      List<String> appEvents = sEvents.get(appScopeKey);
 +      if (appEvents != null) {
 +        appEvents.remove(eventId);
 +        if (appEvents.isEmpty()) {
 +          sEvents.remove(appScopeKey);
 +          finishedHeadlessStartToken = sHeadlessStartTokens.remove(appScopeKey);
-         }
-       }
--    );
++        }
++      }
 +      taskCallback = sTaskCallbacks.remove(eventId);
 +    }
 +
@@ -474,7 +485,7 @@ index 94e95b2..681343d 100644
    }
  
    //endregion
-@@ -451,6 +640,12 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
+@@ -464,6 +640,12 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
      }
    }
  
@@ -487,7 +498,7 @@ index 94e95b2..681343d 100644
    private void internalRegisterTask(String taskName, String appScopeKey, String appUrl, Class<TaskConsumerInterface> consumerClass, Map<String, Object> options) throws TaskRegisteringFailedException {
      Constructor<?> consumerConstructor;
      TaskConsumerInterface consumer;
-@@ -600,13 +795,15 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
+@@ -613,13 +795,15 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
     */
    @Nullable
    private TaskManagerInterface getTaskManager(String appScopeKey) {
@@ -508,7 +519,7 @@ index 94e95b2..681343d 100644
    }
  
    private void invalidateAppRecord(String appScopeKey) {
-@@ -629,24 +826,24 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
+@@ -642,45 +826,50 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
     *
     * @see <a href="https://github.com/facebook/react-native/blob/63800af9438ea9ddaec84b6f17793a4f1bffe342/packages/react-native/ReactAndroid/src/main/java/com/facebook/react/modules/core/JavaTimerManager.kt#L291">JavaTimerManager timer guard</a>
     */
@@ -537,9 +548,22 @@ index 94e95b2..681343d 100644
      HeadlessJsTaskContext headlessContext = HeadlessJsTaskContext.getInstance(reactContext);
      HeadlessJsTaskConfig taskConfig = new HeadlessJsTaskConfig(
        "expo-task-manager",
-@@ -657,8 +854,22 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
+       new WritableNativeMap(),
+-      HEADLESS_TASK_TIMEOUT_MS, // finished by maybeFinishHeadlessTask, the timeout is a safety net
++      0, // no timeout, managed by the task consumer
+       true // allow in foreground to avoid exceptions if app returns
+     );
  
      UiThreadUtil.runOnUiThread(() -> {
+-      // The events may be done already, e.g. when the cold-start listener fires late.
+-      if (!sEvents.containsKey(appScopeKey)) {
+-        return;
+-      }
+-      // Don't replace a keepalive that is still running, its ID would never be finished.
+-      Integer runningTaskId = sHeadlessTaskIds.get(appScopeKey);
+-      if (runningTaskId != null && headlessContext.isTaskRunning(runningTaskId)) {
+-        return;
+-      }
        try {
 +        synchronized (sTaskExecutionLock) {
 +          if (sHeadlessStartTokens.get(appScopeKey) != headlessStartToken || !sEvents.containsKey(appScopeKey) ||
@@ -561,7 +585,7 @@ index 94e95b2..681343d 100644
          Log.i(TAG, "Started headless task " + taskId + " to keep JS timers alive for '" + appScopeKey + "'");
        } catch (Exception e) {
          Log.w(TAG, "Failed to start headless task: " + e.getMessage());
-@@ -666,7 +877,7 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
+@@ -688,7 +877,7 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
      });
    }
  
@@ -570,7 +594,7 @@ index 94e95b2..681343d 100644
      ReactApplication app = (ReactApplication) context.getApplicationContext();
      ReactHost reactHost = app.getReactHost();
      if (reactHost == null) return;
-@@ -674,8 +885,14 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
+@@ -696,8 +885,14 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
      reactHost.addReactInstanceEventListener(new ReactInstanceEventListener() {
        @Override
        public void onReactContextInitialized(@NonNull ReactContext reactContext) {
@@ -586,7 +610,7 @@ index 94e95b2..681343d 100644
        }
      });
    }
-@@ -684,23 +901,17 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
+@@ -706,23 +901,17 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
     * Finishes the headless JS task for the given appScopeKey, allowing JavaTimerManager
     * to pause timers again when all background tasks are complete.
     */
@@ -1069,43 +1093,3 @@ index 0000000..22d5c93
 +    }
 +  }
 +}
-diff --git a/node_modules/expo-task-manager/build/TaskManager.js b/node_modules/expo-task-manager/build/TaskManager.js
-index ec1f6fa..69ff1cb 100644
---- a/node_modules/expo-task-manager/build/TaskManager.js
-+++ b/node_modules/expo-task-manager/build/TaskManager.js
-@@ -2,11 +2,11 @@ import { Platform, UnavailabilityError } from 'expo';
- import { LegacyEventEmitter } from 'expo-modules-core';
- import { AppRegistry } from 'react-native';
- import ExpoTaskManager from './ExpoTaskManager';
--// Register a no-op headless task so that HeadlessJsTaskContext.startTask()
--// doesn't log a warning. On Android, TaskService registers a headless task
--// in native code to keep JS timers alive during background task execution.
-+// Native TaskService owns this timer keeper's lifetime and finishes its exact task ID.
-+// Resolving here makes React Native finish early and pause background retry/deadline timers.
-+// Keep this promise resource-free: no timers, listeners, or retained resolver are needed.
- if (Platform.OS === 'android') {
--    AppRegistry.registerHeadlessTask('expo-task-manager', ()=>async ()=>{});
-+    AppRegistry.registerHeadlessTask('expo-task-manager', () => () => new Promise(() => {}));
- }
- const tasks = new Map();
- function _validate(taskName) {
-diff --git a/node_modules/expo-task-manager/src/TaskManager.ts b/node_modules/expo-task-manager/src/TaskManager.ts
-index 8c1a7a8..d476613 100644
---- a/node_modules/expo-task-manager/src/TaskManager.ts
-+++ b/node_modules/expo-task-manager/src/TaskManager.ts
-@@ -4,11 +4,11 @@ import { AppRegistry } from 'react-native';
- 
- import ExpoTaskManager from './ExpoTaskManager';
- 
--// Register a no-op headless task so that HeadlessJsTaskContext.startTask()
--// doesn't log a warning. On Android, TaskService registers a headless task
--// in native code to keep JS timers alive during background task execution.
-+// Native TaskService owns this timer keeper's lifetime and finishes its exact task ID.
-+// Resolving here makes React Native finish early and pause background retry/deadline timers.
-+// Keep this promise resource-free: no timers, listeners, or retained resolver are needed.
- if (Platform.OS === 'android') {
--  AppRegistry.registerHeadlessTask('expo-task-manager', () => async () => {});
-+  AppRegistry.registerHeadlessTask('expo-task-manager', () => () => new Promise<void>(() => {}));
- }
- 
- // @needsAudit @docsMissing
