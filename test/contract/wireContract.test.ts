@@ -1,3 +1,4 @@
+import { MIN_SERVER_VERSION, serverIsCurrent } from '@core/config';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { Attachment, Chat, Handle, Message, ServerInfo } from '@core/models';
@@ -26,12 +27,11 @@ describe('wire contract: app zod models accept the Gator server shapes', () => {
     if (res.success) expect(res.data.server_version).toBe('1.2.3');
   });
 
-  it('ServerInfo preserves the additive stable-repair-snapshot capability', () => {
-    expect(ServerInfo.parse({ version: '2.0.15', supports_repair_snapshot: true })).toMatchObject({
-      server_version: '2.0.15',
-      supports_repair_snapshot: true,
-    });
-    expect(ServerInfo.parse({ version: '1.9.0' }).supports_repair_snapshot).toBeUndefined();
+  it('one version floor stands in for the retired static capability flags', () => {
+    expect(serverIsCurrent(ServerInfo.parse({ version: MIN_SERVER_VERSION }))).toBe(true);
+    expect(serverIsCurrent(ServerInfo.parse({ version: '2.0.64' }))).toBe(false);
+    expect(serverIsCurrent(ServerInfo.parse({}))).toBe(false);
+    expect(serverIsCurrent(null)).toBe(false);
   });
 
   it('ServerInfo accepts the enriched server/info (version + feature/proxy flags)', () => {
@@ -41,16 +41,11 @@ describe('wire contract: app zod models accept the Gator server shapes', () => {
       expect(res.data.server_version).toBe('1.2.3');
       expect(res.data.private_api).toBe(false);
       expect(res.data.proxy_service).toBe('zrok');
-      expect(res.data.supports_header_auth).toBe(true);
       expect(res.data.supports_scoped_device_credentials).toBe(true);
       expect(res.data.supports_fcm_push_encryption_v3).toBe(true);
       expect(res.data.supports_fcm_push_key_rotation).toBe(true);
       expect(res.data.supports_fcm_device_encryption).toBe(true);
       expect(res.data.supports_rcs_send_attempt_ownership).toBe(true);
-      expect(res.data.supports_rcs_text_with_attachment).toBe(true);
-      expect(res.data.supports_imessage_text_with_attachment).toBe(false);
-      expect(res.data.supports_icloud_account).toBe(false);
-      expect(res.data.supports_url_preview_proxy).toBe(true);
       // Schema gap 6: the deletion-detection capability is additive and parsed as a plain boolean.
       expect(res.data.supports_message_deleted).toBe(true);
       expect(res.data.supports_message_search).toBe(true);

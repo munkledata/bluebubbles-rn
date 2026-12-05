@@ -189,7 +189,6 @@ const PRIVATE_SERVER_SESSION = {
     server_version: 'settings-private-server-build-8c2d',
     os_version: 'settings-private-macos-build-4a61',
     private_api: true,
-    supports_icloud_account: true,
   },
 };
 
@@ -1193,7 +1192,6 @@ describe('SettingsScreen — account-owned server display', () => {
       serverInfo: {
         ...PRIVATE_SERVER_SESSION.serverInfo,
         private_api: false,
-        supports_icloud_account: true,
       },
     });
 
@@ -1209,7 +1207,6 @@ describe('SettingsScreen — account-owned server display', () => {
       ...PRIVATE_SERVER_SESSION,
       serverInfo: {
         ...PRIVATE_SERVER_SESSION.serverInfo,
-        supports_icloud_account: false,
         capabilities: { imessage: { helper: true, files: false, extended: false } },
       },
     });

@@ -1784,7 +1784,7 @@ describe('MediaViewer Live Photo', () => {
   const LIVE_ATT = { ...ATT, hasLivePhoto: 1 };
   const supportLivePhotos = (supported: boolean): void => {
     useSessionStore.setState({
-      serverInfo: { supports_live_photo: supported } as never,
+      serverInfo: { server_version: supported ? '2.0.65' : '2.0.0' } as never,
     });
   };
 

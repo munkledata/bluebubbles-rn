@@ -16,7 +16,7 @@ import { inspectDurableServerSession } from '@/services/boot/durableSession';
 import { connectToServer, persistServerConnection } from '@/services/connection';
 import { ServerInfo } from '@core/models';
 
-const upToDate = { server_version: '1.9.5' };
+const upToDate = { server_version: '2.0.65' };
 const SCOPED_CREDENTIAL = `bbd_device_v1_${'A'.repeat(43)}`;
 let revoked = false;
 const revocationMarker: AccountRevocationMarker = {
@@ -349,20 +349,21 @@ describe('connectToServer', () => {
     }
   });
 
-  it('connects to a below-minimum server (version is advisory, not a hard gate) and persists', async () => {
+  it('refuses a below-minimum or version-less server and persists nothing', async () => {
     const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
-    const vault = new InMemoryVault();
-    const res = await connectToServer('https://srv', 'pw', {
-      fetchServerInfo: async () => ({ server_version: '1.5.0' }),
-      vault,
-      revocationMarker,
-      minServerVersion: '1.9.0',
-    });
-    expect(res.ok).toBe(true); // warns but proceeds — works degraded against the Gator fork
-    expect(await vault.get('serverAddress')).toBe('https://srv');
-    expect(warn).toHaveBeenCalledWith(
-      '[connect] server 1.5.0 is below the recommended 1.9.0; proceeding (some features may be degraded).',
-    );
+    for (const info of [{ server_version: '1.5.0' }, {}]) {
+      const vault = new InMemoryVault();
+      const res = await connectToServer('https://srv', 'pw', {
+        fetchServerInfo: async () => info,
+        vault,
+        revocationMarker,
+        minServerVersion: '1.9.0',
+      });
+      expect(res).toMatchObject({ ok: false, kind: 'outdated' });
+      expect(await vault.get('serverAddress')).toBeNull();
+    }
+    expect(warn).toHaveBeenCalledWith('[connect] server 1.5.0 is below 1.9.0');
+    warn.mockRestore();
   });
 
   it('treats unexpected errors as unknown', async () => {
@@ -413,7 +414,7 @@ describe('connectToServer', () => {
 // new-account commit, whose `writing` barrier turns an interruption into a full local wipe at the
 // next launch. Only the address changes, so one atomic write is enough and always boots.
 describe('persistServerConnection for a same-account address change', () => {
-  const info = ServerInfo.parse({ server_version: '1.9.5' });
+  const info = ServerInfo.parse({ server_version: '2.0.65' });
 
   async function liveAccount(password = 'pw'): Promise<InMemoryVault> {
     const vault = new InMemoryVault();

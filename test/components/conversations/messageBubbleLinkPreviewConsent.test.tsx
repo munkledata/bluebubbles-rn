@@ -157,7 +157,7 @@ beforeEach(() => {
     status: 'connected',
     origin: 'https://gator.example',
     password: 'test-password',
-    serverInfo: { supports_url_preview_proxy: true } as never,
+    serverInfo: { server_version: '2.0.65' } as never,
   });
 });
 
@@ -225,7 +225,7 @@ describe('MessageBubble link-preview consent', () => {
   });
 
   it('offers no button when the server cannot fetch previews', async () => {
-    useSessionStore.setState({ serverInfo: { supports_url_preview_proxy: false } as never });
+    useSessionStore.setState({ serverInfo: { server_version: '2.0.0' } as never });
     await renderWithTheme(<MessageBubble msg={makeMsg({ senderKnown: 0 })} showTail />);
 
     await waitFor(() => expect(mockGetUrlPreview).toHaveBeenCalledWith(undefined, LINK));

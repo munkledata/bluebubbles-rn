@@ -62,7 +62,7 @@ function fakeHttp(impl: (path: string, json: unknown) => Promise<unknown>): {
         rcs: true,
         supports_rcs_epoch_qualified_ids: true,
         rcs_provider_epoch: RCS_PROVIDER_EPOCH,
-        supports_message_part_topology: true,
+        server_version: '2.0.65',
         capabilities: { imessage: { helper: false, files: true, extended: false } },
       }),
     post: (path: string, _schema: unknown, opts: { json?: unknown }) => {

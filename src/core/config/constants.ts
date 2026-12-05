@@ -12,7 +12,7 @@ export const API_BASE_PATH = '/api/v1';
  * `Authorization` header / socket `auth` payload, and adopts AEAD payload
  * crypto. Both require server support, so setup gates on this version.
  */
-export const MIN_SERVER_VERSION = '1.9.0';
+export const MIN_SERVER_VERSION = '2.0.65';
 
 /** Header used to carry the server password. */
 export const AUTH_HEADER = 'Authorization';

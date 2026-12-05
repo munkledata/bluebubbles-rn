@@ -1,3 +1,4 @@
+import { serverIsCurrent } from '@core/config';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -361,7 +362,7 @@ export default function MediaViewer(): React.JSX.Element {
   );
   // Live Photo: only an iMessage/SMS still the server marked (RCS attachments never carry the
   // flag), once its own picture is on screen, while the server can stream the clip.
-  const livePhotosSupported = useSessionStore((s) => s.serverInfo?.supports_live_photo === true);
+  const livePhotosSupported = useSessionStore((s) => serverIsCurrent(s.serverInfo));
   const livePhotoGuid =
     livePhotosSupported &&
     !isVideo &&

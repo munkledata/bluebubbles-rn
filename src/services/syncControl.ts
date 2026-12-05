@@ -1,3 +1,4 @@
+import { serverIsCurrent } from '@core/config';
 import { ApiError, isUnimplementedEndpoint } from '@core/api/errors';
 import { RepairSnapshotRcsActiveError } from '@core/api/endpoints/repairSnapshot';
 import { logger } from '@core/secure';
@@ -794,7 +795,7 @@ async function runSync(options: SyncRunOptions = {}): Promise<void> {
         .catch((error) => logger.debug('[sync] deleted-message cache cleanup deferred', error));
       return;
     }
-    const snapshotSupported = serverInfo?.supports_repair_snapshot === true;
+    const snapshotSupported = serverIsCurrent(serverInfo);
     deletionSupported = serverInfo?.supports_message_deleted === true;
     const messageMarkerMissing =
       marker.lastSyncedRowId == null && marker.lastSyncedTimestamp == null;

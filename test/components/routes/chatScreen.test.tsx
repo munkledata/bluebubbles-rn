@@ -558,7 +558,7 @@ beforeEach(() => {
     serverInfo: {
       version: 'legacy-test',
       private_api: true,
-      supports_message_part_topology: false,
+      server_version: '2.0.0',
     } as any,
   });
   useTypingStore.setState({ typing: {} });
@@ -1260,7 +1260,6 @@ describe('ChatScreen — send routing', () => {
     useSessionStore.setState({
       serverInfo: {
         version: 'test',
-        supports_imessage_text_with_attachment: false,
         capabilities: { imessage: { helper: false, files: true, extended: false } },
       } as any,
     });
@@ -1300,7 +1299,6 @@ describe('ChatScreen — send routing', () => {
     useSessionStore.setState({
       serverInfo: {
         version: 'test',
-        supports_imessage_text_with_attachment: false,
         capabilities: { imessage: { helper: false, files: true, extended: false } },
       } as any,
     });
@@ -1334,7 +1332,6 @@ describe('ChatScreen — send routing', () => {
     useSessionStore.setState({
       serverInfo: {
         version: 'test',
-        supports_imessage_text_with_attachment: true,
         capabilities: { imessage: { helper: true, files: true, extended: false } },
       } as any,
     });
@@ -1436,7 +1433,7 @@ describe('ChatScreen — send routing', () => {
   });
 
   it('says a captioned RCS file is over the size limit instead of asking to try again', async () => {
-    configureRcsChat({ supports_rcs_text_with_attachment: true });
+    configureRcsChat({ server_version: '2.0.65' });
     const loggerWarn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
     try {
       (sendTextAttachment as jest.Mock).mockRejectedValueOnce(
@@ -1466,7 +1463,7 @@ describe('ChatScreen — send routing', () => {
   });
 
   it('offers and routes one RCS attachment-plus-text send only when the server advertises it', async () => {
-    configureRcsChat({ supports_rcs_text_with_attachment: true });
+    configureRcsChat({ server_version: '2.0.65' });
     await renderWithTheme(<ChatScreen />);
     expect(mockCaptured.composer!.onSendTextAttachment).toEqual(expect.any(Function));
 

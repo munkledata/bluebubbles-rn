@@ -1,3 +1,4 @@
+import { serverIsCurrent } from '@core/config';
 import type { SendAck } from '@core/api/endpoints/messages';
 import { ApiError } from '@core/api/errors';
 import type { HttpClient } from '@core/api/http';
@@ -453,7 +454,7 @@ export async function sendImageMessage(
     ) {
       throw new Error('Attachment text is empty or exceeds the 65,536-byte limit.');
     }
-    const supported = capability.serverInfo?.supports_rcs_text_with_attachment === true;
+    const supported = serverIsCurrent(capability.serverInfo);
     if (!supported) {
       throw new Error('This server cannot send text with an attachment for this chat service.');
     }

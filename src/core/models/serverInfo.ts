@@ -1,3 +1,4 @@
+import { serverIsCurrent } from '@core/config';
 import { z } from 'zod/v4';
 import { currentRcsProviderEpoch, isRcsProviderEpoch } from '../rcs/providerIdentity';
 
@@ -62,8 +63,6 @@ export const ServerInfo = z
     os_version: z.string().nullish(),
     private_api: z.boolean().nullish(),
     proxy_service: z.string().nullish(),
-    /** Whether the server accepts header-based auth (rebuild requirement). */
-    supports_header_auth: z.boolean().nullish(),
     /** Whether this server accepts per-device, scoped, independently revocable credentials. */
     supports_scoped_device_credentials: z.boolean().nullish(),
     /** Whether device registration accepts and acknowledges a random per-device FCM key. */
@@ -80,8 +79,6 @@ export const ServerInfo = z
     supports_rcs_send_attempt_ownership: z.boolean().nullish(),
     /** Whether all app-facing RCS ids carry the current persisted Google pairing epoch. */
     supports_rcs_epoch_qualified_ids: z.boolean().nullish(),
-    /** Whether POST /rcs/chat/find-or-create returns one one-to-one RCS chat without sending. */
-    supports_rcs_find_or_create_chat: z.boolean().nullish(),
     /**
      * Opaque current Google pairing epoch; null while the RCS identity is unavailable. A malformed
      * value reads as null rather than rejecting the whole reply (that blocked connecting).
@@ -103,8 +100,6 @@ export const ServerInfo = z
      * old server just never sends one); the accessor/hook exist for future affordances.
      */
     supports_message_deleted: z.boolean().nullish(),
-    /** Whether the server can hold one stable view across multi-request sync/repair crawls. */
-    supports_repair_snapshot: z.boolean().nullish(),
     supports_message_state_sync: z.boolean().nullish(),
     message_state_sync_version: z.number().int().nullish(),
     /** Messages-database identity. Like rcs_provider_epoch, a malformed value reads as null. */
@@ -119,12 +114,6 @@ export const ServerInfo = z
      */
     supports_video_poster: z.boolean().nullish(),
     /**
-     * Whether `GET /attachment/:guid/live` streams a Live Photo's motion clip (the still's guid)
-     * and attachments carry `hasLivePhoto`. Additive; absent/false on older servers, so the viewer
-     * offers no LIVE control until support is explicit. iMessage only: there is no RCS route.
-     */
-    supports_live_photo: z.boolean().nullish(),
-    /**
      * The restored iMessage attachment route's size caps, in bytes: one file, and one send in all.
      * Additive; older servers omit them and enforce 100 MiB / 200 MiB, which is what the app then
      * assumes. The app clamps either one to its own 1000 MB ceiling. A malformed value reads as
@@ -137,10 +126,6 @@ export const ServerInfo = z
      * absent/false on older servers, so global search remains local-only until support is explicit.
      */
     supports_message_search: z.boolean().nullish(),
-    /** Whether the RCS media route consumes body text in the same logical send. */
-    supports_rcs_text_with_attachment: z.boolean().nullish(),
-    /** Retired broad helper flag. Narrow one-file captions use their own capability below. */
-    supports_imessage_text_with_attachment: z.boolean().nullish(),
     /** Create one plain Apple FaceTime bearer link through its dedicated narrow command. */
     supports_facetime_link_creation: z.boolean().nullish(),
     /** Start one audio/video FaceTime call to one canonical address. */
@@ -155,10 +140,6 @@ export const ServerInfo = z
      * shape allows it. Absent (an older server) or malformed reads as all false.
      */
     capabilities: ServerCapabilities.nullish().catch(null),
-    /** Whether message payloads can carry bounded, exact Apple multipart topology. */
-    supports_message_part_topology: z.boolean().nullish(),
-    /** Retired broad iCloud account/alias-control flag; never enables the read-only status screen. */
-    supports_icloud_account: z.boolean().nullish(),
     /**
      * Gator RCS bridge enabled (additive; absent/false on older servers). When true the server
      * serves RCS chats through the same v1 endpoints (`RCS;-;` guids, `service:"RCS"`). The app
@@ -174,8 +155,6 @@ export const ServerInfo = z
      * that would just drop them.
      */
     supports_error_log_upload: z.boolean().nullish(),
-    /** Whether the server can retrieve bounded link text/images through its SSRF-safe proxy. */
-    supports_url_preview_proxy: z.boolean().nullish(),
     /**
      * Whether the server emits Apple's Messages screening flags (`Chat.isFiltered`,
      * `Message.isSpam`; config `exposeAppleScreening`, off by default). False/absent means the
@@ -187,8 +166,6 @@ export const ServerInfo = z
     ...s,
     server_version: s.server_version ?? s.version ?? undefined,
     private_api: false as boolean,
-    supports_imessage_text_with_attachment: false as boolean,
-    supports_icloud_account: false as boolean,
   }));
 // Callers may still construct the tolerant wire shape (old servers omit most capability fields).
 // `ServerInfo.parse(...)` returns the normalized output, while this public type deliberately keeps
@@ -219,8 +196,7 @@ export function serverSendCapabilityKey(info: ServerInfo | null | undefined): st
     info.rcs === true,
     info.supports_rcs_send_attempt_ownership === true,
     info.supports_rcs_epoch_qualified_ids === true,
-    info.supports_message_part_topology === true,
-    info.supports_rcs_text_with_attachment === true,
+    serverIsCurrent(info),
     imessageHelperLive(info),
     imessageFilesLive(info),
     imessageExtendedLive(info),

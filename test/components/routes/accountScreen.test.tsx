@@ -83,7 +83,6 @@ describe('AccountScreen — narrow read-only status', () => {
       serverInfo: {
         version: 'legacy',
         private_api: true,
-        supports_icloud_account: true,
       } as never,
     });
   });

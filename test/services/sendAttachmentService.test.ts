@@ -60,7 +60,7 @@ let dummyHttp!: HttpClient;
 dummyHttp = {
   get: async () => ({
     ...RCS_CAPABILITY_FIELDS,
-    supports_rcs_text_with_attachment: true,
+    server_version: '2.0.65',
   }),
   pinTransport: () => dummyHttp,
   isTransportCurrent: () => true,
@@ -803,7 +803,6 @@ describe('sendImageMessage', () => {
           ServerInfo.parse({
             version: '1.0.0',
             private_api: true,
-            supports_imessage_text_with_attachment: true,
           }),
         ),
       ),
@@ -839,7 +838,7 @@ describe('sendImageMessage', () => {
             version: '1.0.0',
             private_api: true,
             ...RCS_CAPABILITY_FIELDS,
-            supports_rcs_text_with_attachment: false,
+            server_version: '2.0.0',
           }),
         ),
       ),
@@ -1396,7 +1395,7 @@ describe('sendImageMessage', () => {
     modernHttp = {
       get: async () => ({
         ...RCS_CAPABILITY_FIELDS,
-        supports_rcs_text_with_attachment: true,
+        server_version: '2.0.65',
         supports_rcs_send_attempt_ownership: true,
       }),
       pinTransport: () => modernHttp,

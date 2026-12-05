@@ -1,3 +1,4 @@
+import { serverIsCurrent } from '@core/config';
 import { create } from 'zustand';
 import { serverSendCapabilityKey, type ServerInfo } from '@core/models';
 import {
@@ -256,7 +257,7 @@ export const sessionAccessors = {
     useSessionStore.getState().serverInfo?.supports_rcs_send_attempt_ownership === true,
   /** Whether this server can find or create an RCS chat without sending its first message. */
   rcsFindOrCreateChatSupported: (): boolean =>
-    useSessionStore.getState().serverInfo?.supports_rcs_find_or_create_chat === true,
+    serverIsCurrent(useSessionStore.getState().serverInfo),
   /** Whether the connected server accepts client error-report uploads. */
   errorLogUploadSupported: (): boolean =>
     !!useSessionStore.getState().serverInfo?.supports_error_log_upload,
@@ -278,10 +279,7 @@ export const useMessageSearchSupported = (): boolean =>
 export const useSendAttachmentTextSupported = (service: string | null | undefined): boolean =>
   useSessionStore((s) => {
     if (service === 'RCS') {
-      return (
-        currentRcsProviderEpoch(s.serverInfo) !== null &&
-        s.serverInfo?.supports_rcs_text_with_attachment === true
-      );
+      return currentRcsProviderEpoch(s.serverInfo) !== null && serverIsCurrent(s.serverInfo);
     }
     if (service === 'iMessage') {
       return imessageFilesLive(s.serverInfo);

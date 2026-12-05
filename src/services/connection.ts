@@ -138,14 +138,15 @@ export async function validateServerConnection(
   // synchronously; never begin durable writes from a response that belongs to that old epoch.
   if (!attemptIsCurrent(deps)) return cancelledResult();
 
-  // Version is ADVISORY, not a hard gate. The Gator fork uses its own versioning and a
-  // below-min (or version-less) server still works in a degraded mode — header auth is
-  // present and rowid sync falls back to timestamps — so we warn and proceed rather than
-  // block (which previously made the app unusable against Gator).
-  if (info.server_version && !isAtLeast(info.server_version, minVersion)) {
-    logger.warn(
-      `[connect] server ${info.server_version} is below the recommended ${minVersion}; proceeding (some features may be degraded).`,
-    );
+  // App and server ship together: the capability contract this app reads starts at the minimum
+  // version, so an older (or version-less) server is refused rather than run half-working.
+  if (!info.server_version || !isAtLeast(info.server_version, minVersion)) {
+    logger.warn(`[connect] server ${info.server_version ?? 'unknown'} is below ${minVersion}`);
+    return {
+      ok: false,
+      kind: 'outdated',
+      message: `This app needs Gator Server ${minVersion} or newer. Update the server, then try again.`,
+    };
   }
 
   return { ok: true, serverInfo: info };

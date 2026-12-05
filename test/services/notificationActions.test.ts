@@ -75,7 +75,7 @@ jest.mock('@core/api', () => ({
       rcs: true,
       supports_rcs_epoch_qualified_ids: true,
       rcs_provider_epoch: `gpe1_${'A'.repeat(43)}`,
-      supports_message_part_topology: false,
+      server_version: '2.0.0',
     })),
   },
 }));
@@ -136,7 +136,7 @@ jest.mock('@/services/send/rcsAttemptCapability', () => ({
       rcs: true,
       supports_rcs_epoch_qualified_ids: true,
       rcs_provider_epoch: `gpe1_${'A'.repeat(43)}`,
-      supports_message_part_topology: false,
+      server_version: '2.0.0',
     },
     isCurrent: () => true,
     publish: () => true,
@@ -148,7 +148,7 @@ jest.mock('@/services/send/rcsAttemptCapability', () => ({
       rcs: true,
       supports_rcs_epoch_qualified_ids: true,
       rcs_provider_epoch: `gpe1_${'A'.repeat(43)}`,
-      supports_message_part_topology: false,
+      server_version: '2.0.0',
     },
   })),
   fixedRcsCapabilitySource: jest.fn((serverInfo: unknown) => ({
@@ -156,10 +156,10 @@ jest.mock('@/services/send/rcsAttemptCapability', () => ({
     serverInfo,
   })),
   messageTargetServerAuthorization: jest.fn(
-    (info: { supports_message_part_topology?: boolean } | null, isCurrent: () => boolean) =>
+    (info: { server_version?: string } | null, isCurrent: () => boolean) =>
       info
         ? {
-            allowsLegacyPartZero: info.supports_message_part_topology !== true,
+            allowsLegacyPartZero: info.server_version !== '2.0.65',
             isCurrent,
           }
         : undefined,
@@ -236,7 +236,7 @@ const RCS_SERVER_INFO = {
   rcs: true,
   supports_rcs_epoch_qualified_ids: true,
   rcs_provider_epoch: RCS_PROVIDER_EPOCH,
-  supports_message_part_topology: false,
+  server_version: '2.0.0',
 } as const;
 
 /** Build an EventDetail with a chat-message notification carrying `data` + an action id. */
@@ -846,7 +846,7 @@ describe('handleNotificationAction — love (tapback)', () => {
     });
     mockResolveRcsAttemptOwnership.mockResolvedValueOnce({
       attemptAware: true,
-      serverInfo: { ...RCS_SERVER_INFO, supports_message_part_topology: true },
+      serverInfo: { ...RCS_SERVER_INFO, server_version: '2.0.65' },
     });
 
     await handleNotificationAction(
@@ -875,7 +875,7 @@ describe('handleNotificationAction — love (tapback)', () => {
     useSessionStore.setState({ serverInfo: null });
     mockResolveRcsAttemptOwnership.mockResolvedValueOnce({
       attemptAware: true,
-      serverInfo: { private_api: false, rcs: false, supports_message_part_topology: true },
+      serverInfo: { private_api: false, rcs: false, server_version: '2.0.65' },
     });
 
     await handleNotificationAction(

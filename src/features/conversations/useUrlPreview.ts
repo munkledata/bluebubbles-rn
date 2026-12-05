@@ -1,3 +1,4 @@
+import { serverIsCurrent } from '@core/config';
 import { useEffect, useRef, useState } from 'react';
 import { getDatabase } from '@db/database';
 import { getUrlPreview, type UrlPreviewRow } from '@db/repositories';
@@ -12,8 +13,7 @@ const TABLES = ['url_previews'];
 /** Whether the connected Gator server can fetch link previews on the phone's behalf. */
 export function useUrlPreviewProxySupported(): boolean {
   return useSessionStore(
-    (state) =>
-      state.status === 'connected' && state.serverInfo?.supports_url_preview_proxy === true,
+    (state) => state.status === 'connected' && serverIsCurrent(state.serverInfo),
   );
 }
 

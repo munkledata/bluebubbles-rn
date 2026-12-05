@@ -5,6 +5,7 @@
  * set a request was admitted under. Renaming them would re-pin several send-path certificates for no
  * behavior change, so the names stay (review M201).
  */
+import { serverIsCurrent } from '@core/config';
 import { serverInfo as fetchServerInfo } from '@core/api/endpoints/server';
 import type { HttpClient, HttpTransportSnapshot } from '@core/api/http';
 import { serverSendCapabilityKey, type ServerInfo } from '@core/models/serverInfo';
@@ -80,7 +81,7 @@ export function sendCapabilityCommitGuard(
 
 /** Only a completed response from a known older server authorizes the part-zero compatibility. */
 export function allowsLegacyMessagePartZero(info: ServerInfo | null | undefined): boolean {
-  return info != null && info.supports_message_part_topology !== true;
+  return info != null && !serverIsCurrent(info);
 }
 
 /**

@@ -92,7 +92,7 @@ function isUsable(file: File): boolean {
  * from the server when needed. Resolves `null` (never rejects) when there is no clip to play: the
  * viewer just keeps showing the still. Pass `replace` when the URI this returned earlier failed to
  * play: the old file is dropped and fetched again. Only call this for an iMessage/SMS still that
- * carries `hasLivePhoto`, while the server reports `supports_live_photo`; never for RCS.
+ * carries `hasLivePhoto`, while the server reports `the server version`; never for RCS.
  */
 export function loadLivePhotoClip(guid: string, replace = false): Promise<string | null> {
   try {

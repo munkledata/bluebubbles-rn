@@ -1,3 +1,4 @@
+import { serverIsCurrent } from '@core/config';
 import * as Crypto from 'expo-crypto';
 import { File, Paths } from 'expo-file-system';
 import { Image } from 'expo-image';
@@ -208,9 +209,7 @@ export default function NewChatScreen(): React.JSX.Element {
   const [availability, setAvailability] = useState<Record<string, boolean>>({});
   // Each address is looked up at most once per mounted screen; a removed and re-added chip reuses it.
   const probedRef = useRef(new Set<string>());
-  const rcsFindOrCreateSupported = useSessionStore(
-    (s) => s.serverInfo?.supports_rcs_find_or_create_chat === true,
-  );
+  const rcsFindOrCreateSupported = useSessionStore((s) => serverIsCurrent(s.serverInfo));
   // A pre-picked service is the draft's starting choice: it shows like any other choice (and is
   // kept even if its capability disappears), and the person can still switch it.
   const [requestedService, setRequestedService] = useState<NewChatService | null>(() =>

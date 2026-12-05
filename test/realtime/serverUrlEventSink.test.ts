@@ -444,7 +444,7 @@ describe('new-server production admission', () => {
   it('wires approved validation into one atomic address save before publication', async () => {
     await activateForegroundSession();
     const candidate = { name: 'candidate-client' };
-    const info = { server_version: '1.9.0' };
+    const info = { server_version: '2.0.65' };
     mockCandidateClient.mockReturnValue(candidate);
     mockServerApi.serverInfo.mockResolvedValue(info);
     const savedSession: Record<string, string> = {
@@ -489,7 +489,7 @@ describe('new-server production admission', () => {
   it('keeps the current address, retryable, while a replaced credential is still being revoked (review M130)', async () => {
     await activateForegroundSession();
     mockCandidateClient.mockReturnValue({ name: 'candidate-client' });
-    mockServerApi.serverInfo.mockResolvedValue({ server_version: '1.9.0' });
+    mockServerApi.serverInfo.mockResolvedValue({ server_version: '2.0.65' });
     mockSettleReplacedCredential.mockResolvedValueOnce('pending');
 
     await dispatchRealtimeEvent('new-server', 'HTTPS://NEXT.EXAMPLE:443/', 'socket');
@@ -508,7 +508,7 @@ describe('new-server production admission', () => {
   it('moves the live session to the saved address even when the old socket fails to close', async () => {
     await activateForegroundSession();
     mockCandidateClient.mockReturnValue({ name: 'candidate-client' });
-    mockServerApi.serverInfo.mockResolvedValue({ server_version: '1.9.0' });
+    mockServerApi.serverInfo.mockResolvedValue({ server_version: '2.0.65' });
     const savedSession: Record<string, string> = {
       serverSessionState: 'active',
       serverAddress: ORIGINAL_ORIGIN,
