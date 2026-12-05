@@ -22,7 +22,7 @@ import {
   EXPECTED_UPLOAD_CERTIFICATE_SHA256,
   MANAGED_DIRECTORY_REMOVAL_OPTIONS,
   androidReleaseWorkspacePaths,
-  assertSourceVerifiedByCi,
+  assertSourcePushed,
   createAndroidReleaseBuildEnvironment,
   classifyReleaseEvidenceFailure,
   finalizeVerifiedReleaseBuild,
@@ -1115,54 +1115,26 @@ test('approves a Play submission only with the exact candidate phrase, by option
   );
 });
 
-test('refuses to release source that is unpushed or has no passing CI run', () => {
+test('refuses to release source that is not pushed, without asking GitHub CI', () => {
   const commit = 'a'.repeat(40);
-  function fakeCommands({
-    remoteBranches = 'origin/master',
-    ciRuns = '[{"status":"completed","conclusion":"success"}]',
-  } = {}) {
+  function fakeCommands(remoteBranches) {
     const calls = [];
     const run = (command, args) => {
       calls.push([command, ...args].join(' '));
-      if (command === 'git' && args[0] === 'branch') return { stdout: remoteBranches };
-      if (command === 'gh') return { stdout: ciRuns };
-      return { stdout: '' };
+      return { stdout: command === 'git' && args[0] === 'branch' ? remoteBranches : '' };
     };
     return { run, calls };
   }
 
-  const verified = fakeCommands();
-  assert.doesNotThrow(() => assertSourceVerifiedByCi(commit, { run: verified.run }));
-  assert.deepEqual(verified.calls, [
+  const pushed = fakeCommands('origin/master');
+  assert.doesNotThrow(() => assertSourcePushed(commit, { run: pushed.run }));
+  assert.deepEqual(pushed.calls, [
     'git fetch --quiet origin',
     `git branch --remotes --contains ${commit} --format=%(refname:short)`,
-    `gh run list --commit ${commit} --workflow CI --json status,conclusion`,
   ]);
 
-  const unpushed = fakeCommands({ remoteBranches: '' });
-  assert.throws(() => assertSourceVerifiedByCi(commit, { run: unpushed.run }), /is not on GitHub/);
-  assert.ok(!unpushed.calls.some((call) => call.startsWith('gh ')));
-
-  for (const ciRuns of [
-    '[]',
-    '[{"status":"in_progress","conclusion":""}]',
-    '[{"status":"completed","conclusion":"failure"}]',
-  ]) {
-    assert.throws(
-      () => assertSourceVerifiedByCi(commit, { run: fakeCommands({ ciRuns }).run }),
-      /no passing GitHub CI run/,
-    );
-  }
-  assert.throws(
-    () => assertSourceVerifiedByCi(commit, { run: fakeCommands({ ciRuns: 'not json' }).run }),
-    /could not read GitHub CI results/,
-  );
-
-  const ghMissing = (command) => {
-    if (command === 'gh') throw new Error('gh could not start: spawn gh ENOENT');
-    return { stdout: 'origin/master' };
-  };
-  assert.throws(() => assertSourceVerifiedByCi(commit, { run: ghMissing }), /gh could not start/);
+  const unpushed = fakeCommands('');
+  assert.throws(() => assertSourcePushed(commit, { run: unpushed.run }), /is not on GitHub/);
 });
 
 // CI installs the same reviewed hook as the local release; Gradle applies every init.d script.

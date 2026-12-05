@@ -289,8 +289,8 @@ submission recorded above. Its exact local runner receipts are retained under `d
 do not rerun a consumed phase or silently reuse a superseded artifact. The failed code-76 run is
 terminal and never produced an uploadable AAB.
 For a future candidate only, run each phase separately and review its receipt before continuing.
-Preflight refuses a `--source` commit that is not on GitHub or has no passing CI run, so push the
-source and wait for CI first:
+Preflight refuses a `--source` commit that is not on GitHub, so push the source first. GitHub CI
+is not consulted (owner decision, 2026-12-05): run the local gates in `AGENTS.md` before releasing:
 
 ```sh
 npm run release:android:preflight -- --version <x.y.z> --source <full-sha>

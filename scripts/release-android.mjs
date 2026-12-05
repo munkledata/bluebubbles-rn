@@ -188,11 +188,11 @@ export function findLocalBranchObjectId(branch, { cwd = ROOT } = {}) {
 }
 
 /**
- * A release must be built from source GitHub CI has already checked: a pushed branch must contain
- * the commit and the CI workflow must have a successful run for it. Any command failure (no
- * network, gh not installed or not logged in) refuses the release. `run` is injectable for tests.
+ * A release must be built from source that is pushed to GitHub, so the exact commit can be found
+ * again. The checks themselves run locally on the build Mac (owner decision, 2026-12-05); GitHub CI
+ * is not consulted. `run` is injectable for tests.
  */
-export function assertSourceVerifiedByCi(commit, { cwd = ROOT, run = runCapture } = {}) {
+export function assertSourcePushed(commit, { cwd = ROOT, run = runCapture } = {}) {
   run('git', ['fetch', '--quiet', 'origin'], { cwd });
   const remoteBranches = run(
     'git',
@@ -200,28 +200,7 @@ export function assertSourceVerifiedByCi(commit, { cwd = ROOT, run = runCapture 
     { cwd },
   ).stdout;
   if (remoteBranches === '') {
-    throw new Error(
-      `source ${commit} is not on GitHub; push it and wait for CI to pass before releasing`,
-    );
-  }
-  const ciRuns = run(
-    'gh',
-    ['run', 'list', '--commit', commit, '--workflow', 'CI', '--json', 'status,conclusion'],
-    { cwd },
-  ).stdout;
-  let runs;
-  try {
-    runs = JSON.parse(ciRuns);
-  } catch {
-    throw new Error(`could not read GitHub CI results for ${commit}`);
-  }
-  const passed =
-    Array.isArray(runs) &&
-    runs.some((entry) => entry?.status === 'completed' && entry?.conclusion === 'success');
-  if (!passed) {
-    throw new Error(
-      `source ${commit} has no passing GitHub CI run yet; check with: gh run list --commit ${commit}`,
-    );
+    throw new Error(`source ${commit} is not on GitHub; push it before releasing`);
   }
 }
 
@@ -1263,7 +1242,7 @@ async function preflight(options) {
     if (sourceCommit !== requestedSource) {
       throw new Error(`--source ${requestedSource} is not the current clean HEAD ${sourceCommit}`);
     }
-    assertSourceVerifiedByCi(sourceCommit);
+    assertSourcePushed(sourceCommit);
     const sourceTree = git(['show', '-s', '--format=%T', sourceCommit]);
     const branch = git(['branch', '--show-current']) || 'detached';
     const project = readProjectVersionState();
@@ -2517,7 +2496,7 @@ function usage() {
   reconcile --run <run-id>
   cleanup [--run <run-id>]
 
-Preflight requires the source commit to be on GitHub with a passing CI run.
+Preflight requires the source commit to be pushed to GitHub. Run the local checks first.
 Build is local but contacts EAS and may consume a remote versionCode. Submit defaults to a dry
 command preview. With --execute it needs the candidate-specific phrase: passed as --confirm, or
 typed into an interactive terminal.
