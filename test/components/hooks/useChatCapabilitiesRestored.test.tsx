@@ -74,6 +74,7 @@ const EXTENDED_GROUP_KEYS = [
   'imessageEditsAvailable',
   'imessageUnsendsAvailable',
   'imessageEffectsAvailable',
+  'imessageFormattedAvailable',
 ] as const;
 
 /** Group contact and location cards, which also need file staging. */

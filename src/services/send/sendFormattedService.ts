@@ -18,7 +18,7 @@ import {
   type DbTransactionContext,
 } from '@db/transaction';
 import type { Queryable, ReadDb } from '@db/types';
-import { isProvenOneToOneIMessageChat } from '@utils';
+import { isProvenIMessageGroupChat, isProvenOneToOneIMessageChat } from '@utils';
 import {
   resolveRcsAttemptOwnership,
   sendCapabilityCommitGuard,
@@ -27,6 +27,7 @@ import {
 import { handleSendFailure, reconcileSendOutcome } from './sendOutcome';
 import { generateTempGuid } from './sendService';
 import { pinSendTransport } from './sendTransport';
+import { canUseRestoredIMessageGroupFeature, restoredChatKind } from '@core/models';
 import { imessageHelperLive } from '@core/models/serverInfo';
 
 export interface SendFormattedArgs {
@@ -66,7 +67,11 @@ function exactFormattedTargetWithinTransaction(
 ): Promise<boolean> {
   return runInTransactionContext(context, async (db) => {
     const header = await getChatHeader(db, chatGuid);
-    return header?.guid === chatGuid && isProvenOneToOneIMessageChat(header);
+    if (header?.guid !== chatGuid) return false;
+    // An `any;+;` guid alone also fits SMS and RCS groups, so the participant set decides.
+    return restoredChatKind(chatGuid) === 'group'
+      ? isProvenIMessageGroupChat(header, { allowAnyGroupPrefix: true })
+      : isProvenOneToOneIMessageChat(header);
   });
 }
 
@@ -99,7 +104,8 @@ export async function sendIMessageFormatted(
   accountGuard?: DbCommitGuard,
   capabilitySource?: RcsCapabilitySource,
 ): Promise<SendFormattedResult> {
-  requireIMessageFormattedContent(args.chatGuid, args.text, args.textFormatting);
+  const restored = { restoredGroup: restoredChatKind(args.chatGuid) === 'group' };
+  requireIMessageFormattedContent(args.chatGuid, args.text, args.textFormatting, restored);
   const request: SendFormattedArgs = {
     chatGuid: args.chatGuid,
     text: args.text,
@@ -121,7 +127,12 @@ export async function sendIMessageFormatted(
       { requireServerInfo: true },
     );
     const capabilityGuard = sendCapabilityCommitGuard(transport.admissionGuard, capabilitySource);
-    if (!imessageHelperLive(capability.serverInfo)) {
+    // A group needs the extended commands; a one-to-one chat needs the helper.
+    if (
+      !(restored.restoredGroup
+        ? canUseRestoredIMessageGroupFeature(capability.serverInfo, request.chatGuid)
+        : imessageHelperLive(capability.serverInfo))
+    ) {
       return { status: 'rejected' };
     }
 
@@ -200,15 +211,19 @@ export async function sendIMessageFormatted(
     }
 
     try {
-      const ack = await sendFormatted(transport.http, {
-        chatGuid: request.chatGuid,
-        tempGuid,
-        message: request.text,
-        textFormatting: request.textFormatting.map((range) => ({
-          ...range,
-          styles: [...range.styles],
-        })),
-      });
+      const ack = await sendFormatted(
+        transport.http,
+        {
+          chatGuid: request.chatGuid,
+          tempGuid,
+          message: request.text,
+          textFormatting: request.textFormatting.map((range) => ({
+            ...range,
+            styles: [...range.styles],
+          })),
+        },
+        restored,
+      );
       if (!capabilityGuard()) throw new DbCommitGuardRejectedError();
       await reconcileSendOutcome(db, tempGuid, ack, now, capabilityGuard, {
         expectedChatGuid: request.chatGuid,

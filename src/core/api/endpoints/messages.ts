@@ -729,13 +729,16 @@ export function requireIMessageFormattedContent(
   chatGuid: string,
   message: string,
   textFormatting: readonly IMessageTextFormattingRange[],
+  restored: { restoredGroup?: boolean } = {},
 ): void {
   if (
-    !/^(?:iMessage|any);-;.+$/u.test(chatGuid) ||
+    !(
+      restored.restoredGroup === true ? /^(?:iMessage|any);\+;.+$/u : /^(?:iMessage|any);-;.+$/u
+    ).test(chatGuid) ||
     chatGuid.trim() !== chatGuid ||
     MENTION_ID_CONTROL_CHARACTER.test(chatGuid)
   ) {
-    throw new Error('A formatted iMessage needs an exact existing one-to-one conversation.');
+    throw new Error('A formatted iMessage needs an exact existing conversation.');
   }
   requireWellFormedBoundedUtf8(chatGuid, IMESSAGE_REPLY_ID_MAX_BYTES, 'formatted chatGuid');
   if (message.trim().length === 0 || DISALLOWED_MENTION_CONTROL_CHARACTER.test(message)) {
@@ -821,8 +824,9 @@ function formattedOutcomeUnknown(cause: unknown): ApiError {
 export async function sendFormatted(
   http: HttpClient,
   params: SendFormattedParams,
+  restored: { restoredGroup?: boolean } = {},
 ): Promise<SendAck> {
-  requireIMessageFormattedContent(params.chatGuid, params.message, params.textFormatting);
+  requireIMessageFormattedContent(params.chatGuid, params.message, params.textFormatting, restored);
   if (
     !params.tempGuid.startsWith('temp-') ||
     params.tempGuid.trim() !== params.tempGuid ||

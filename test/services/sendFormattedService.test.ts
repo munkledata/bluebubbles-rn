@@ -113,6 +113,77 @@ describe('sendIMessageFormatted', () => {
     expect(JSON.parse(String(message.attributedBody))[0].runs).toHaveLength(2);
   });
 
+  it('sends to a proven iMessage group only while the extended commands are on', async () => {
+    const groupGuid = 'any;+;chat-1234';
+    const group = raw.prepare('INSERT INTO chats(guid, style) VALUES (?, 43)').run(groupGuid);
+    for (const address of ['+15551230001', '+15551230002']) {
+      const handle = raw
+        .prepare('INSERT INTO handles(address, service) VALUES (?, ?)')
+        .run(address, 'iMessage');
+      raw
+        .prepare('INSERT INTO chat_handles(chat_id, handle_id) VALUES (?, ?)')
+        .run(Number(group.lastInsertRowid), Number(handle.lastInsertRowid));
+    }
+    const send = (extended: boolean, http: Parameters<typeof sendIMessageFormatted>[1]) =>
+      sendIMessageFormatted(
+        db,
+        http,
+        { chatGuid: groupGuid, text: TEXT, textFormatting: FORMATTING },
+        10_000,
+        undefined,
+        fixedRcsCapabilitySource(
+          ServerInfo.parse({
+            version: 'test',
+            capabilities: { imessage: { helper: true, files: false, extended } },
+          }),
+        ),
+      );
+    const transport = fakeHttp(async () => ({ guid: 'group-formatted-guid', viaPrivateApi: true }));
+
+    await expect(send(false, transport.http)).resolves.toEqual({ status: 'rejected' });
+    expect(transport.post).not.toHaveBeenCalled();
+
+    await expect(send(true, transport.http)).resolves.toMatchObject({ status: 'accepted' });
+    expect(transport.post).toHaveBeenCalledTimes(1);
+    expect(transport.post.mock.calls[0]?.[0]).toBe('/message/formatted');
+    expect(one(raw, "SELECT guid FROM messages WHERE guid = 'group-formatted-guid'").guid).toBe(
+      'group-formatted-guid',
+    );
+  });
+
+  it('rejects a mixed group even while the extended commands are on', async () => {
+    const groupGuid = 'any;+;chat-5678';
+    const group = raw.prepare('INSERT INTO chats(guid, style) VALUES (?, 43)').run(groupGuid);
+    for (const [address, service] of [
+      ['+15551230003', 'iMessage'],
+      ['+15551230004', 'SMS'],
+    ]) {
+      const handle = raw
+        .prepare('INSERT INTO handles(address, service) VALUES (?, ?)')
+        .run(address, service);
+      raw
+        .prepare('INSERT INTO chat_handles(chat_id, handle_id) VALUES (?, ?)')
+        .run(Number(group.lastInsertRowid), Number(handle.lastInsertRowid));
+    }
+    const transport = fakeHttp(async () => ({ guid: 'never', viaPrivateApi: true }));
+    await expect(
+      sendIMessageFormatted(
+        db,
+        transport.http,
+        { chatGuid: groupGuid, text: TEXT, textFormatting: FORMATTING },
+        10_000,
+        undefined,
+        fixedRcsCapabilitySource(
+          ServerInfo.parse({
+            version: 'test',
+            capabilities: { imessage: { helper: true, files: false, extended: true } },
+          }),
+        ),
+      ),
+    ).resolves.toEqual({ status: 'rejected' });
+    expect(transport.post).not.toHaveBeenCalled();
+  });
+
   it('fails closed without capability and permanently marks an ambiguous dispatch', async () => {
     const unavailable = fakeHttp(async () => ({ guid: 'must-not-send', viaPrivateApi: true }));
     await expect(

@@ -45,7 +45,21 @@ describe('formatted message endpoint', () => {
         chatGuid: 'iMessage;+;group',
         textFormatting: [{ start: 0, length: 2, styles: ['bold'] }],
       }),
-    ).rejects.toThrow('one-to-one conversation');
+    ).rejects.toThrow('exact existing conversation');
+    // A group shape passes only with the restored-group proof, and then reaches the server.
+    await expect(
+      sendFormatted(
+        transport.http,
+        {
+          ...base,
+          chatGuid: 'any;+;group',
+          textFormatting: [{ start: 0, length: 2, styles: ['bold'] }],
+        },
+        { restoredGroup: true },
+      ),
+    ).resolves.toMatchObject({ guid: 'must-not-send' });
+    expect(transport.post).toHaveBeenCalledTimes(1);
+    transport.post.mockClear();
     await expect(
       sendFormatted(transport.http, {
         ...base,

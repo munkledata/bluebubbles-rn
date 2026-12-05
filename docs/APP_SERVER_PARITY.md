@@ -217,6 +217,9 @@ The dedicated formatted-message contract is also source-aligned: the app calls a
 existing one-to-one iMessage chat and 1–64 exact selected ranges using only bold, italic, underline,
 and strikethrough. The helper action originated in isolated commit `33c3d9c...` and canonical local
 commit `844219d...`; it is now retained in the signed, repository-admitted `49514a1...` helper.
+In a proven all-iMessage group the same route is offered only while the extended commands are live;
+the server then uses the helper's separate `send-narrow-group-formatted-message` command, which
+needs a helper build that has it.
 The active Gator server source enables its dedicated gate only with artifact admission and live
 helper authentication. The earlier disabled-gate / `6ac7253...` checkpoint is superseded. Server
 `POST-01` records an outbound four-style message with helper `859636d...`, followed by a canonical

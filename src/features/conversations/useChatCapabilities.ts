@@ -195,7 +195,7 @@ export function useChatCapabilities(
       rcsInteractiveFeaturesAvailable || (helper && (oneToOne || narrowGroupTarget)),
     imessageEffectsAvailable:
       helper && ((oneToOne && header?.participantCount === 1) || (extended && restoredGroup)),
-    imessageFormattedAvailable: helper && oneToOne,
+    imessageFormattedAvailable: helper && (oneToOne || (extended && restoredGroup)),
     imessageSubjectAvailable: subjectSupported && (oneToOne || restoredGroup),
     imessageMentionsAvailable,
     mentionParticipants,
