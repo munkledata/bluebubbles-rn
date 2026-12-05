@@ -72,7 +72,7 @@ export const LEGAL_INVENTORY_SUMMARY = Object.freeze({
   uniquePackageVersions: 949,
   assetFiles: 13,
   pendingAssetProvenance: 13,
-  localComponents: 15,
+  localComponents: 16,
   dependencyLockSha256: '3bd4ac3efcfb866d89933d6d36590025732c073a4da565101fa1fb4aea9420d9',
   unresolvedPackageRecords: 200,
   exactAabCoverage: false,

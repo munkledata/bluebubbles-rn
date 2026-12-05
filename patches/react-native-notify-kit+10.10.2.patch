@@ -1,3 +1,22 @@
+diff --git a/node_modules/react-native-notify-kit/android/src/main/java/app/notifee/core/NotificationManager.java b/node_modules/react-native-notify-kit/android/src/main/java/app/notifee/core/NotificationManager.java
+index 82b3ea0..b9411c2 100644
+--- a/node_modules/react-native-notify-kit/android/src/main/java/app/notifee/core/NotificationManager.java
++++ b/node_modules/react-native-notify-kit/android/src/main/java/app/notifee/core/NotificationManager.java
+@@ -547,6 +547,14 @@ class NotificationManager {
+                       actionBuilder.addRemoteInput(remoteInput);
+                     }
+ 
++                    // Gator patch: Android Auto only offers an action that names its meaning
++                    // and promises not to open a screen.
++                    int semanticAction = actionBundle.getSemanticAction();
++                    if (semanticAction != NotificationCompat.Action.SEMANTIC_ACTION_NONE) {
++                      actionBuilder.setSemanticAction(semanticAction);
++                      actionBuilder.setShowsUserInterface(false);
++                    }
++
+                     builder.addAction(actionBuilder.build());
+                   }
+ 
 diff --git a/node_modules/react-native-notify-kit/android/src/main/java/app/notifee/core/NotificationReceiverHandler.java b/node_modules/react-native-notify-kit/android/src/main/java/app/notifee/core/NotificationReceiverHandler.java
 index f29eb45..1481d5e 100644
 --- a/node_modules/react-native-notify-kit/android/src/main/java/app/notifee/core/NotificationReceiverHandler.java
@@ -44,6 +63,29 @@ index 277d7c3..d5a0097 100644
  
      if (pressAction != null) {
        pressActionBundle = NotificationAndroidPressActionModel.fromBundle(pressAction);
+diff --git a/node_modules/react-native-notify-kit/android/src/main/java/app/notifee/core/model/NotificationAndroidActionModel.java b/node_modules/react-native-notify-kit/android/src/main/java/app/notifee/core/model/NotificationAndroidActionModel.java
+index 9faa558..ca387dc 100644
+--- a/node_modules/react-native-notify-kit/android/src/main/java/app/notifee/core/model/NotificationAndroidActionModel.java
++++ b/node_modules/react-native-notify-kit/android/src/main/java/app/notifee/core/model/NotificationAndroidActionModel.java
+@@ -54,6 +54,18 @@ public class NotificationAndroidActionModel {
+     return Objects.requireNonNull(mNotificationAndroidActionBundle.getString("title"));
+   }
+ 
++  /** Gator patch: "reply" or "markAsRead", for Android Auto; anything else is no meaning. */
++  public int getSemanticAction() {
++    String semanticAction = mNotificationAndroidActionBundle.getString("semanticAction");
++    if ("reply".equals(semanticAction)) {
++      return NotificationCompat.Action.SEMANTIC_ACTION_REPLY;
++    }
++    if ("markAsRead".equals(semanticAction)) {
++      return NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ;
++    }
++    return NotificationCompat.Action.SEMANTIC_ACTION_NONE;
++  }
++
+   /** Gets the icon of the action */
+   public @Nullable String getIcon() {
+     return mNotificationAndroidActionBundle.getString("icon");
 diff --git a/node_modules/react-native-notify-kit/android/src/main/kotlin/io/invertase/notifee/NotifeeEventSubscriber.kt b/node_modules/react-native-notify-kit/android/src/main/kotlin/io/invertase/notifee/NotifeeEventSubscriber.kt
 index 90823f0..e220c9c 100644
 --- a/node_modules/react-native-notify-kit/android/src/main/kotlin/io/invertase/notifee/NotifeeEventSubscriber.kt
@@ -67,7 +109,7 @@ index 90823f0..e220c9c 100644
                  eventDetailMap.putMap(KEY_DETAIL_PRESS_ACTION, Arguments.fromBundle(pressAction))
              }
 diff --git a/node_modules/react-native-notify-kit/dist/types/NotificationAndroid.d.ts b/node_modules/react-native-notify-kit/dist/types/NotificationAndroid.d.ts
-index 29d89e8..40e3e46 100644
+index 29d89e8..bb0a7cd 100644
 --- a/node_modules/react-native-notify-kit/dist/types/NotificationAndroid.d.ts
 +++ b/node_modules/react-native-notify-kit/dist/types/NotificationAndroid.d.ts
 @@ -47,6 +47,10 @@ export interface NotificationAndroid {
@@ -81,6 +123,37 @@ index 29d89e8..40e3e46 100644
      /**
       * Setting this flag will make it so the notification is automatically canceled when the user
       * presses it in the panel.
+@@ -511,6 +515,11 @@ export interface AndroidAction {
+      * learn more.
+      */
+     input?: true | AndroidInput;
++    /**
++     * What the action means, so Android Auto can offer it (Gator patch). An action that sets this
++     * must not open a screen.
++     */
++    semanticAction?: 'reply' | 'markAsRead';
+ }
+ /**
+  * The interface used to enable advanced user input on a notification.
+diff --git a/node_modules/react-native-notify-kit/dist/validators/validateAndroidAction.js b/node_modules/react-native-notify-kit/dist/validators/validateAndroidAction.js
+index 2b1a4f5..f39de88 100644
+--- a/node_modules/react-native-notify-kit/dist/validators/validateAndroidAction.js
++++ b/node_modules/react-native-notify-kit/dist/validators/validateAndroidAction.js
+@@ -41,6 +41,13 @@ export default function validateAndroidAction(action) {
+             }
+         }
+     }
++    // Gator patch: the native side tags the action for Android Auto.
++    if (objectHasProperty(action, 'semanticAction') && !isUndefined(action.semanticAction)) {
++        if (action.semanticAction !== 'reply' && action.semanticAction !== 'markAsRead') {
++            throw new Error("'action.semanticAction' expected 'reply' or 'markAsRead'.");
++        }
++        out.semanticAction = action.semanticAction;
++    }
+     return out;
+ }
+ //# sourceMappingURL=validateAndroidAction.js.map
+\ No newline at end of file
 diff --git a/node_modules/react-native-notify-kit/dist/validators/validateAndroidNotification.js b/node_modules/react-native-notify-kit/dist/validators/validateAndroidNotification.js
 index 97d76c0..94230df 100644
 --- a/node_modules/react-native-notify-kit/dist/validators/validateAndroidNotification.js
@@ -102,7 +175,7 @@ index 97d76c0..94230df 100644
       * autoCancel
       */
 diff --git a/node_modules/react-native-notify-kit/src/types/NotificationAndroid.ts b/node_modules/react-native-notify-kit/src/types/NotificationAndroid.ts
-index 60306be..9c3c5c5 100644
+index 60306be..5f71ec3 100644
 --- a/node_modules/react-native-notify-kit/src/types/NotificationAndroid.ts
 +++ b/node_modules/react-native-notify-kit/src/types/NotificationAndroid.ts
 @@ -55,6 +55,10 @@ export interface NotificationAndroid {
@@ -116,6 +189,38 @@ index 60306be..9c3c5c5 100644
  
    /**
     * Setting this flag will make it so the notification is automatically canceled when the user
+@@ -569,6 +573,12 @@ export interface AndroidAction {
+    * learn more.
+    */
+   input?: true | AndroidInput;
++
++  /**
++   * What the action means, so Android Auto can offer it (Gator patch). An action that sets this
++   * must not open a screen.
++   */
++  semanticAction?: 'reply' | 'markAsRead';
+ }
+ 
+ /**
+diff --git a/node_modules/react-native-notify-kit/src/validators/validateAndroidAction.ts b/node_modules/react-native-notify-kit/src/validators/validateAndroidAction.ts
+index b153ed5..9b7ea4c 100644
+--- a/node_modules/react-native-notify-kit/src/validators/validateAndroidAction.ts
++++ b/node_modules/react-native-notify-kit/src/validators/validateAndroidAction.ts
+@@ -50,5 +50,14 @@ export default function validateAndroidAction(action: AndroidAction): AndroidAct
+     }
+   }
+ 
++  // Gator patch: the native side tags the action for Android Auto.
++  if (objectHasProperty(action, 'semanticAction') && !isUndefined(action.semanticAction)) {
++    if (action.semanticAction !== 'reply' && action.semanticAction !== 'markAsRead') {
++      throw new Error("'action.semanticAction' expected 'reply' or 'markAsRead'.");
++    }
++
++    out.semanticAction = action.semanticAction;
++  }
++
+   return out;
+ }
 diff --git a/node_modules/react-native-notify-kit/src/validators/validateAndroidNotification.ts b/node_modules/react-native-notify-kit/src/validators/validateAndroidNotification.ts
 index 2d50d00..a643098 100644
 --- a/node_modules/react-native-notify-kit/src/validators/validateAndroidNotification.ts

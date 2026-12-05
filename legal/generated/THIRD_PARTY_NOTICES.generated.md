@@ -7,7 +7,7 @@
 - Unique package versions: 949
 - Source assets: 13
 - Pending asset provenance: 13
-- Local components: 15
+- Local components: 16
 - Package records needing review: 200
 - Exact AAB coverage: **absent**
 
@@ -40,6 +40,7 @@
 | `modules/gator-screen-security` | 5 | `37ca7de48f60b3561d796552b7eb2b88e3d6a2705748b0aeba334bf5f0c8423d` | unresolved |
 | `modules/gator-share-intake` | 10 | `573ff6a31e63d35144254fdfdb6ff1723ce1f31b4df55c57a347b955ecbd8201` | unresolved |
 | `modules/gator-share-shortcuts` | 8 | `812db4fb4b7a389d42606dbd34b20d0147d931bf2dbb62db0d81c11ff8eafafc` | unresolved |
+| `plugins/withAndroidAuto.js` | 1 | `f2e2b22a0490bcbd3190005bd6786774139a221dfaf7285160a18b2d5221ccee` | unresolved |
 | `plugins/withArm64Only.js` | 1 | `7365aa0dc24051a64451abacbe4cbbd7d0dc00f80cad10bee60d84ef6aaa24c5` | unresolved |
 | `plugins/withGradleJvmMemory.js` | 1 | `787bf4b374439e3d3736d996c2fe0d04a65147c11b68e05b8002d06039ebb838` | unresolved |
 | `plugins/withNoWebSocketRedirects.js` | 1 | `f88271c524b03fa67d07d636fc1eda298c3f3de470c50af2a3df7dc9cf9932b6` | unresolved |

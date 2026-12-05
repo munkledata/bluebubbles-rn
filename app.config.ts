@@ -168,6 +168,9 @@ const config: ExpoConfig = {
     // notify-kit exports its notification tap activity; keep it private so no other app can
     // forge Reply / Mark-as-read / Love actions. See plugins/withPrivateNotificationActivity.js.
     './plugins/withPrivateNotificationActivity',
+    // Lets Android Auto show message notifications, read them aloud and take a voice reply.
+    // See plugins/withAndroidAuto.js.
+    './plugins/withAndroidAuto',
     // Owned Android share intake. This adds generic ACTION_SEND/ACTION_SEND_MULTIPLE filters and
     // Direct Share metadata; the local native module streams provider content into bounded,
     // app-private batches before JavaScript receives filenames or file:// URIs. Do not replace it

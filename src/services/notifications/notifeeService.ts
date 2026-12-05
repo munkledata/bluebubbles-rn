@@ -163,8 +163,10 @@ function messageActions(
       title: 'Reply',
       pressAction: { id: ACTION_REPLY },
       input: { allowFreeFormInput: true, placeholder: 'Message' },
+      semanticAction: 'reply',
     },
-    { title: 'Mark as read', pressAction: { id: ACTION_MARK_READ } },
+    // Android Auto reads a message aloud and takes a voice reply only when both are tagged.
+    { title: 'Mark as read', pressAction: { id: ACTION_MARK_READ }, semanticAction: 'markAsRead' },
     ...(includeLove && reactionAvailable
       ? [{ title: '♥ Love', pressAction: { id: ACTION_LOVE } }]
       : []),
