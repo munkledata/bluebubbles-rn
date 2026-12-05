@@ -1,9 +1,10 @@
+import { restoredChatKind } from '@core/models';
 import type { HttpClient } from '@core/api/http';
 import { sendContact, type ContactEmail, type ContactPhone } from '@core/api/endpoints/messages';
 import { getChatHeader, insertOutgoingContactWithinTransaction } from '@db/repositories';
 import { DbCommitGuardRejectedError, withDbTransaction, type DbCommitGuard } from '@db/transaction';
 import type { ReadDb } from '@db/types';
-import { isProvenOneToOneIMessageChat, isRcsChatGuid } from '@utils';
+import { isProvenIMessageGroupChat, isProvenOneToOneIMessageChat, isRcsChatGuid } from '@utils';
 import {
   resolveRcsAttemptOwnership,
   sendCapabilityCommitGuard,
@@ -12,7 +13,7 @@ import {
 import { handleSendFailure, reconcileSendOutcome } from './sendOutcome';
 import { generateTempGuid } from './sendService';
 import { pinSendTransport } from './sendTransport';
-import { imessageFilesLive } from '@core/models/serverInfo';
+import { imessageExtendedLive, imessageFilesLive } from '@core/models/serverInfo';
 
 /** Structured contact fields the client sends; the SERVER assembles the vCard from these. */
 export interface ContactCard {
@@ -100,8 +101,15 @@ export async function sendContactMessage(
   if (!rcsChat) {
     const header = await getChatHeader(db, args.chatGuid);
     if (!capabilityGuard()) throw new DbCommitGuardRejectedError();
-    if (!isProvenOneToOneIMessageChat(header)) {
-      throw new Error('A proven existing one-to-one iMessage chat is required.');
+    // A group takes one only while the server's extended iMessage commands are on.
+    if (
+      !isProvenOneToOneIMessageChat(header) &&
+      !(
+        imessageExtendedLive(capability.serverInfo) &&
+        isProvenIMessageGroupChat(header, { allowAnyGroupPrefix: true })
+      )
+    ) {
+      throw new Error('A proven existing iMessage chat is required.');
     }
   }
   // Derive the presentation label before claiming the process-wide writer. Native contact picking
@@ -130,16 +138,20 @@ export async function sendContactMessage(
   try {
     transport.assertNetworkCurrent();
     if (!capabilityGuard()) throw new DbCommitGuardRejectedError();
-    const server = await sendContact(transport.http, {
-      chatGuid: args.chatGuid,
-      tempGuid,
-      clientAttemptGeneration: attemptOwnerToken?.generation,
-      firstName: args.contact.firstName,
-      lastName: args.contact.lastName,
-      organization: args.contact.organization,
-      phones: args.contact.phones,
-      emails: args.contact.emails,
-    });
+    const server = await sendContact(
+      transport.http,
+      {
+        chatGuid: args.chatGuid,
+        tempGuid,
+        clientAttemptGeneration: attemptOwnerToken?.generation,
+        firstName: args.contact.firstName,
+        lastName: args.contact.lastName,
+        organization: args.contact.organization,
+        phones: args.contact.phones,
+        emails: args.contact.emails,
+      },
+      { restoredGroup: restoredChatKind(args.chatGuid) === 'group' },
+    );
     await reconcileSendOutcome(db, tempGuid, server, now, commitGuard, {
       attemptOwnerToken: attemptOwnerToken ?? undefined,
       expectedChatGuid: args.chatGuid,

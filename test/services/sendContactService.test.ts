@@ -200,7 +200,7 @@ describe('sendContactMessage', () => {
             }),
           ),
         ),
-      ).rejects.toThrow('proven existing one-to-one iMessage chat');
+      ).rejects.toThrow('proven existing iMessage chat');
 
       expect(post).not.toHaveBeenCalled();
       expect(countMessages(raw)).toBe(0);

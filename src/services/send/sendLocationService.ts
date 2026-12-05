@@ -1,9 +1,10 @@
+import { restoredChatKind } from '@core/models';
 import { sendLocation } from '@core/api/endpoints/messages';
 import type { HttpClient } from '@core/api/http';
 import { getChatHeader, insertOutgoingLocationWithinTransaction } from '@db/repositories';
 import { DbCommitGuardRejectedError, withDbTransaction, type DbCommitGuard } from '@db/transaction';
 import type { ReadDb } from '@db/types';
-import { isProvenOneToOneIMessageChat, isRcsChatGuid } from '@utils';
+import { isProvenIMessageGroupChat, isProvenOneToOneIMessageChat, isRcsChatGuid } from '@utils';
 import {
   resolveRcsAttemptOwnership,
   sendCapabilityCommitGuard,
@@ -16,7 +17,7 @@ import {
 } from './sendOutcome';
 import { generateTempGuid } from './sendService';
 import { pinSendTransport } from './sendTransport';
-import { imessageFilesLive } from '@core/models/serverInfo';
+import { imessageExtendedLive, imessageFilesLive } from '@core/models/serverInfo';
 
 export interface CurrentLocationCoordinates {
   latitude: number;
@@ -72,8 +73,15 @@ export async function sendCurrentLocationMessage(
   }
   const header = await getChatHeader(db, args.chatGuid);
   if (!capabilityGuard()) throw new DbCommitGuardRejectedError();
-  if (!isProvenOneToOneIMessageChat(header)) {
-    throw new Error('A proven existing one-to-one iMessage chat is required.');
+  // A group takes one only while the server's extended iMessage commands are on.
+  if (
+    !isProvenOneToOneIMessageChat(header) &&
+    !(
+      imessageExtendedLive(capability.serverInfo) &&
+      isProvenIMessageGroupChat(header, { allowAnyGroupPrefix: true })
+    )
+  ) {
+    throw new Error('A proven existing iMessage chat is required.');
   }
 
   await withDbTransaction(
@@ -94,12 +102,16 @@ export async function sendCurrentLocationMessage(
   try {
     transport.assertNetworkCurrent();
     if (!capabilityGuard()) throw new DbCommitGuardRejectedError();
-    const server = await sendLocation(transport.http, {
-      chatGuid: args.chatGuid,
-      tempGuid,
-      latitude: args.coordinates.latitude,
-      longitude: args.coordinates.longitude,
-    });
+    const server = await sendLocation(
+      transport.http,
+      {
+        chatGuid: args.chatGuid,
+        tempGuid,
+        latitude: args.coordinates.latitude,
+        longitude: args.coordinates.longitude,
+      },
+      { restoredGroup: restoredChatKind(args.chatGuid) === 'group' },
+    );
     await reconcileSendOutcome(db, tempGuid, server, now, commitGuard, {
       expectedChatGuid: args.chatGuid,
     });

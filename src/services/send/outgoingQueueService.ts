@@ -1,3 +1,4 @@
+import { restoredChatKind } from '@core/models';
 import type { HttpClient } from '@core/api/http';
 import { ApiError } from '@core/api/errors';
 import { isRcsProviderEpoch } from '@core/rcs';
@@ -616,18 +617,22 @@ export async function resendOutgoingRow(
       const resolvedTarget = await authorizeTarget();
       retryHttp.assertTransportCurrent();
       assertNetworkStart();
-      server = await sendContact(retryHttp, {
-        chatGuid: row.chatGuid,
-        tempGuid: row.tempGuid,
-        clientAttemptGeneration: attemptOwnerToken?.generation,
-        firstName: p.firstName,
-        lastName: p.lastName,
-        organization: p.organization,
-        phones: p.phones,
-        emails: p.emails,
-        selectedMessageGuid: resolvedTarget?.messageGuid,
-        partIndex: resolvedTarget?.partIndex,
-      });
+      server = await sendContact(
+        retryHttp,
+        {
+          chatGuid: row.chatGuid,
+          tempGuid: row.tempGuid,
+          clientAttemptGeneration: attemptOwnerToken?.generation,
+          firstName: p.firstName,
+          lastName: p.lastName,
+          organization: p.organization,
+          phones: p.phones,
+          emails: p.emails,
+          selectedMessageGuid: resolvedTarget?.messageGuid,
+          partIndex: resolvedTarget?.partIndex,
+        },
+        { restoredGroup: restoredChatKind(row.chatGuid) === 'group' },
+      );
     } else if (row.kind === 'location') {
       const p = parseLocationPayload(row.payload);
       if (!p) {
@@ -637,12 +642,16 @@ export async function resendOutgoingRow(
       if (!accountIsCurrent(accountLease)) return 'paused';
       retryHttp.assertTransportCurrent();
       assertNetworkStart();
-      server = await sendLocation(retryHttp, {
-        chatGuid: row.chatGuid,
-        tempGuid: row.tempGuid,
-        latitude: p.latitude,
-        longitude: p.longitude,
-      });
+      server = await sendLocation(
+        retryHttp,
+        {
+          chatGuid: row.chatGuid,
+          tempGuid: row.tempGuid,
+          latitude: p.latitude,
+          longitude: p.longitude,
+        },
+        { restoredGroup: restoredChatKind(row.chatGuid) === 'group' },
+      );
     } else if (row.kind === 'attachment') {
       // One deadline spans the queue's DB/stat preflight AND the uploader's own preflight, FIFO
       // wait, native transfer and response. Starting only inside the uploader left a hung native

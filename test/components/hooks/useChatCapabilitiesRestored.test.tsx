@@ -76,10 +76,10 @@ const EXTENDED_GROUP_KEYS = [
   'imessageEffectsAvailable',
 ] as const;
 
-/** Group features this app cannot send yet, whatever the server reports. */
-const NOT_YET_SENDABLE_KEYS = ['contactCardAvailable', 'currentLocationAvailable'] as const;
+/** Group contact and location cards, which also need file staging. */
+const GROUP_CARD_KEYS = ['contactCardAvailable', 'currentLocationAvailable'] as const;
 
-const GROUP_KEYS = [...EXTENDED_GROUP_KEYS, ...NOT_YET_SENDABLE_KEYS] as const;
+const GROUP_KEYS = [...EXTENDED_GROUP_KEYS, ...GROUP_CARD_KEYS] as const;
 
 const GROUPS = [
   [GROUP, GROUP_HEADER],
@@ -102,9 +102,20 @@ describe('useChatCapabilities extended iMessage commands', () => {
     for (const [guid, row] of GROUPS) {
       const result = await capabilitiesFor(guid, row);
       for (const key of EXTENDED_GROUP_KEYS) expect([key, result[key]]).toEqual([key, true]);
-      for (const key of NOT_YET_SENDABLE_KEYS) expect([key, result[key]]).toEqual([key, false]);
+      for (const key of GROUP_CARD_KEYS) expect([key, result[key]]).toEqual([key, true]);
       expect(result.imessageMentionsAvailable).toBe(true);
     }
+  });
+
+  it('keeps group contact and location cards off without file staging or in a mixed group', async () => {
+    await serverInfo({
+      capabilities: { imessage: { helper: true, files: false, extended: true } },
+    });
+    const noFiles = await capabilitiesFor(ANY_GROUP, ANY_GROUP_HEADER);
+    for (const key of GROUP_CARD_KEYS) expect([key, noFiles[key]]).toEqual([key, false]);
+    await serverInfo(EXTENDED_ON);
+    const mixed = await capabilitiesFor(ANY_GROUP, SMS_GROUP_HEADER);
+    for (const key of GROUP_CARD_KEYS) expect([key, mixed[key]]).toEqual([key, false]);
   });
 
   it('opens the wide file route one-to-one and in a proven group', async () => {

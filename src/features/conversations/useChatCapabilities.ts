@@ -36,9 +36,9 @@ export interface ChatCapabilities {
   serverInfoLoaded: boolean;
   /** RCS-only interactive features (reactions, typing, voice, attachments) for an RCS chat. */
   rcsInteractiveFeaturesAvailable: boolean;
-  /** Send Contact: RCS, or an iMessage one-to-one chat whose server can send contact cards. */
+  /** Send Contact: RCS, or an iMessage one-to-one chat or proven group whose server can send cards. */
   contactCardAvailable: boolean;
-  /** Send Current Location: an iMessage one-to-one chat whose server can send locations. */
+  /** Send Current Location: an iMessage one-to-one chat or proven group whose server can send it. */
   currentLocationAvailable: boolean;
   supportsSendAttachmentText: boolean;
   imessageAttachmentFeaturesAvailable: boolean;
@@ -110,9 +110,6 @@ export function useChatCapabilities(
   const restoredAttachmentsSupported = useSessionStore((s) =>
     canSendRestoredIMessageAttachments(s.serverInfo, guid),
   );
-  // Group contact and location switches are deliberately NOT read here, even when a server
-  // advertises them: this app cannot send them yet, so it must not offer them. (The group
-  // read-state switch is read by the mark-read path, not by a chat-screen feature.)
   const supportsSendAttachmentText = useSendAttachmentTextSupported(chatService);
 
   // The header must be this chat's own row, so a recycled screen never borrows another chat's proof.
@@ -166,14 +163,16 @@ export function useChatCapabilities(
       : [];
   }, [header, imessageMentionsAvailable]);
   const imessageVoiceAvailable = files && oneToOne;
+  // Contact and location cards: one-to-one, or a proven group while the extended commands are on.
+  const imessageCardsAvailable = files && (oneToOne || (extended && restoredGroup));
 
   return {
     rcsAvailable,
     newChatAvailable,
     serverInfoLoaded,
     rcsInteractiveFeaturesAvailable,
-    contactCardAvailable: rcsInteractiveFeaturesAvailable || (files && oneToOne),
-    currentLocationAvailable: files && oneToOne,
+    contactCardAvailable: rcsInteractiveFeaturesAvailable || imessageCardsAvailable,
+    currentLocationAvailable: imessageCardsAvailable,
     supportsSendAttachmentText,
     imessageAttachmentFeaturesAvailable,
     imessageNarrowAttachmentsAvailable,

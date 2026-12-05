@@ -109,6 +109,43 @@ describe('sendCurrentLocationMessage', () => {
     expect(one(raw, 'SELECT COUNT(*) AS count FROM outgoing_queue').count).toBe(0);
   });
 
+  it('sends to a proven iMessage group only while the extended commands are on', async () => {
+    const groupGuid = 'any;+;chat-1234';
+    const members = ['+15551230001', '+15551230002'].map((address) => ({
+      address,
+      service: 'iMessage' as const,
+    }));
+    const send = async (extended: boolean, db: ReadDb, http: HttpClient) =>
+      sendCurrentLocationMessage(
+        db,
+        http,
+        { chatGuid: groupGuid, coordinates: { latitude: 1, longitude: 2 } },
+        10_000,
+        undefined,
+        fixedRcsCapabilitySource(
+          ServerInfo.parse({
+            version: '2.0.0',
+            capabilities: { imessage: { helper: true, files: true, extended } },
+          }),
+        ),
+      );
+    const { db } = await createTestDb();
+    const handles = await upsertHandles(db, members);
+    await upsertChats(
+      db,
+      [Chat.parse({ guid: groupGuid, style: 43, participants: members })],
+      handles,
+    );
+    const transport = fakeHttp(async () => ({ guid: 'group-location-guid', viaPrivateApi: true }));
+
+    await expect(send(false, db, transport.http)).rejects.toThrow('proven existing iMessage chat');
+    expect(transport.requests).toEqual([]);
+
+    await send(true, db, transport.http);
+    expect(transport.requests.map((request) => request.path)).toEqual(['/message/location']);
+    expect(transport.requests[0]?.json).toMatchObject({ chatGuid: groupGuid });
+  });
+
   it('does not read, queue, or POST when the exact server capability is absent', async () => {
     const { db, raw } = await createTestDb();
     const chatGuid = await seedProvenImessageChat(db);
