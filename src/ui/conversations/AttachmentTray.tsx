@@ -198,7 +198,10 @@ export function AttachmentTray({
           imessageImageOnly && !imessageVideoAllowed
             ? [MediaLibrary.MediaType.photo]
             : [MediaLibrary.MediaType.photo, MediaLibrary.MediaType.video],
-        sortBy: [[MediaLibrary.SortBy.creationTime, false]],
+        // Newest first by when the file last changed, which Android always records. "Date taken"
+        // is empty for many screenshots, downloads and saved pictures, and sorting by it put those
+        // after every camera photo, so they never made it into the tray.
+        sortBy: [[MediaLibrary.SortBy.modificationTime, false]],
       });
       if (!isCurrent()) return;
       setAssets(result.assets);
@@ -354,7 +357,9 @@ export function AttachmentTray({
       if (!isCurrent()) return;
     }
     try {
-      const res = await ImagePicker.launchCameraAsync({ quality: 0.8 });
+      // quality 1 keeps the camera's own file; anything lower decodes and re-encodes the whole
+      // photo before the chip appears.
+      const res = await ImagePicker.launchCameraAsync({ quality: 1 });
       if (!isCurrent()) return;
       const a = res.assets?.[0];
       if (res.canceled || !a) return;
@@ -387,13 +392,17 @@ export function AttachmentTray({
     // photo access — if it does, fall back to the asset's own uri so the pick STILL stages
     // instead of silently vanishing (which reads to the user as "tapping does nothing").
     let uri = asset.uri;
-    try {
-      const info = await MediaLibrary.getAssetInfoAsync(asset);
-      if (!isCurrent()) return;
-      if (info.localUri) uri = info.localUri;
-    } catch (e) {
-      if (!isCurrent()) return;
-      logger.warn('[attachment-tray] getAssetInfoAsync failed; staging raw asset uri', e);
+    // On Android the listed uri is already the readable file path, and the full-info call re-reads
+    // the media index and the file's EXIF before the chip can appear. Skip it there.
+    if (!(Platform.OS === 'android' && uri.startsWith('file://'))) {
+      try {
+        const info = await MediaLibrary.getAssetInfoAsync(asset);
+        if (!isCurrent()) return;
+        if (info.localUri) uri = info.localUri;
+      } catch (e) {
+        if (!isCurrent()) return;
+        logger.warn('[attachment-tray] getAssetInfoAsync failed; staging raw asset uri', e);
+      }
     }
     if (!isCurrent()) return;
     const size = imessageImageOnly ? await readableImageSize(uri, isCurrent) : 0;
@@ -543,6 +552,8 @@ export function AttachmentTray({
                 source={{ uri: trayThumbnailUri(a) }}
                 style={styles.thumb}
                 contentFit="cover"
+                cachePolicy="memory-disk"
+                recyclingKey={a.id}
               />
               {a.mediaType === MediaLibrary.MediaType.video ? (
                 <View style={styles.videoBadge}>

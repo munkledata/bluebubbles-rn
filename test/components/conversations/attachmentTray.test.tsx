@@ -49,7 +49,7 @@ jest.mock('expo-image', () => {
 
 jest.mock('expo-media-library/legacy', () => ({
   MediaType: { photo: 'photo', video: 'video' },
-  SortBy: { creationTime: 'creationTime' },
+  SortBy: { creationTime: 'creationTime', modificationTime: 'modificationTime' },
   getPermissionsAsync: jest.fn(),
   requestPermissionsAsync: jest.fn(),
   getAssetsAsync: jest.fn(),
@@ -172,6 +172,15 @@ describe('AttachmentTray — always-visible controls', () => {
     ).toBeTruthy();
     expect(screen.queryByText(/Gator can show recent photos and videos/)).toBeNull();
     expect(requestPerm).not.toHaveBeenCalled();
+  });
+
+  it('lists the newest files by modification time, so screenshots and downloads are included', async () => {
+    grantWith([PHOTO]);
+    await renderWithTheme(<AttachmentTray onPick={jest.fn()} onPickFiles={jest.fn()} />);
+    expect(await screen.findByLabelText('Attach photo')).toBeTruthy();
+    expect(getAssets).toHaveBeenCalledWith(
+      expect.objectContaining({ sortBy: [['modificationTime', false]] }),
+    );
   });
 
   it('fires onPickFiles when Files is tapped', async () => {
@@ -336,6 +345,30 @@ describe('AttachmentTray — media library', () => {
     await waitFor(() =>
       expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ name: filename, mimeType })),
     );
+  });
+
+  it('stages an Android file path at once, without the full-info lookup', async () => {
+    const restore = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      grantWith([
+        {
+          ...PHOTO,
+          id: '42',
+          uri: 'file:///storage/emulated/0/Pictures/Screenshots/s.png',
+          filename: 's.png',
+        },
+      ]);
+      const onPick = jest.fn();
+      await renderWithTheme(<AttachmentTray onPick={onPick} onPickFiles={jest.fn()} />);
+      await fireEvent.press(await screen.findByLabelText('Attach photo'));
+      await waitFor(() => expect(onPick).toHaveBeenCalledTimes(1));
+      expect(getAssetInfo).not.toHaveBeenCalled();
+      expect(onPick.mock.calls[0]![0]).toEqual(
+        expect.objectContaining({ uri: 'file:///storage/emulated/0/Pictures/Screenshots/s.png' }),
+      );
+    } finally {
+      restore.restore();
+    }
   });
 
   it('falls back to the raw asset uri when getAssetInfoAsync throws', async () => {
