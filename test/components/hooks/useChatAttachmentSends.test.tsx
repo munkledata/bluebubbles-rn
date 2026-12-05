@@ -105,6 +105,28 @@ describe('useChatAttachmentSends voice notes', () => {
     expect(mockGetInfoAsync).not.toHaveBeenCalled();
   });
 
+  it('never sends an iMessage group recording through the RCS path', async () => {
+    const { result } = await renderHook(() =>
+      useChatAttachmentSends({
+        guid: 'any;+;chat-1234',
+        accountLease: captureRealtimeDeliveryLease(),
+        chatService: 'iMessage',
+        capabilities: {
+          ...VOICE,
+          imessageVoiceAvailable: false,
+          imessageRestoredAttachmentsAvailable: false,
+        },
+        ownedShareIdentity: null,
+      }),
+    );
+
+    await expect(result.current.onSendVoice(RECORDING)).resolves.toBe(false);
+    await expect(result.current.onSendVoice('file:///cache/rec-1.aac')).resolves.toBe(false);
+
+    expect(mockSendVoice).not.toHaveBeenCalled();
+    expect(mockSendImage).not.toHaveBeenCalled();
+  });
+
   it('refuses a voice note when this chat cannot take voice', async () => {
     const onSendVoice = await voiceSender({
       ...VOICE,

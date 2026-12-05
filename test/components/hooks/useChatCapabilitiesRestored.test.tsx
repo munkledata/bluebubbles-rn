@@ -142,6 +142,16 @@ describe('useChatCapabilities extended iMessage commands', () => {
     }
   });
 
+  it('offers recording in a proven group only while the wide file route is on', async () => {
+    await serverInfo(EXTENDED_ON);
+    expect((await capabilitiesFor(ANY_GROUP, ANY_GROUP_HEADER)).voiceFeaturesAvailable).toBe(true);
+    expect((await capabilitiesFor(ANY_GROUP, SMS_GROUP_HEADER)).voiceFeaturesAvailable).toBe(false);
+    await serverInfo(EXTENDED_OFF);
+    const off = await capabilitiesFor(ANY_GROUP, ANY_GROUP_HEADER);
+    expect(off.voiceFeaturesAvailable).toBe(false);
+    expect(off.imessageVoiceAvailable).toBe(false);
+  });
+
   it('never proves an any;+; group whose members are not all iMessage', async () => {
     await serverInfo(EXTENDED_ON);
     const result = await capabilitiesFor(ANY_GROUP, SMS_GROUP_HEADER);

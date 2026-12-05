@@ -201,7 +201,11 @@ export function useChatCapabilities(
     mentionParticipants,
     imessageVoiceAvailable,
     typingFeaturesAvailable: rcsInteractiveFeaturesAvailable || (helper && oneToOne),
-    voiceFeaturesAvailable: rcsInteractiveFeaturesAvailable || imessageVoiceAvailable,
+    // A proven group has no voice command; its recording is sent as an ordinary audio file.
+    voiceFeaturesAvailable:
+      rcsInteractiveFeaturesAvailable ||
+      imessageVoiceAvailable ||
+      (imessageRestoredAttachmentsAvailable && restoredGroup),
     attachmentFeaturesAvailable:
       rcsInteractiveFeaturesAvailable || imessageAttachmentFeaturesAvailable,
   };

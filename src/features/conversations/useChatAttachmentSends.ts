@@ -361,6 +361,37 @@ export function useChatAttachmentSends({
           return false;
         }
       }
+      // A proven iMessage group has no voice command: the recording goes as an ordinary audio file.
+      if (chatService === 'iMessage') {
+        if (!imessageRestoredAttachmentsAvailable) return false;
+        if (!uri.startsWith('file://') || !/\.m4a$/i.test(uri)) return false;
+        try {
+          const FileSystem = await import('expo-file-system/legacy');
+          if (!accountLease.isCurrent()) return false;
+          const info = await FileSystem.getInfoAsync(uri);
+          if (
+            !accountLease.isCurrent() ||
+            !info.exists ||
+            !Number.isSafeInteger(info.size) ||
+            info.size <= 0
+          ) {
+            return false;
+          }
+          if (info.size > restoredCaps.maxFileBytes) return 'too-large';
+          const queued = await onSendAttachments([
+            {
+              uri,
+              name: uri.split('/').pop() ?? 'voice.m4a',
+              mimeType: 'audio/mp4',
+              size: info.size,
+            },
+          ]);
+          return queued.length === 1;
+        } catch (error) {
+          if (accountLease.isCurrent()) logger.warn('[chat] group audio file check failed', error);
+          return false;
+        }
+      }
       return observeQueueAdmission(
         (onQueued) =>
           sendImage(
@@ -385,7 +416,16 @@ export function useChatAttachmentSends({
         },
       );
     },
-    [accountLease, voiceFeaturesAvailable, imessageVoiceAvailable, guid],
+    [
+      accountLease,
+      voiceFeaturesAvailable,
+      imessageVoiceAvailable,
+      guid,
+      chatService,
+      imessageRestoredAttachmentsAvailable,
+      restoredCaps,
+      onSendAttachments,
+    ],
   );
 
   return { pickFiles, onSendAttachments, onSendTextAttachment, onSendVoice };
