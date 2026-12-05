@@ -199,7 +199,7 @@ export async function renameExactIMessageGroup(
 }
 
 /**
- * Remove one proven existing iMessage group's name (FP-006 `supports_imessage_group_name_clear`)
+ * Remove one proven existing iMessage group's name (extended iMessage commands)
  * with one stable idempotency key and one HTTP attempt. It shares the rename claim, so a rename
  * and a removal for the same group never overlap. No local chat title is changed: sync remains
  * the authority for Apple Messages' group name.

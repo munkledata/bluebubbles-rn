@@ -350,7 +350,7 @@ test('admits only exact part-zero, bounded, well-formed, unscheduled iMessage re
   // Without the restored switch, the reviewed reply path still demands exact part zero.
   assertErrors(
     scheduledHandoffSourceErrors(
-      replaceOnce(validSendServiceSource, ' ||\n        authorizedTarget.partIndex !== 0)', ')'),
+      replaceOnce(validSendServiceSource, ' || authorizedTarget.partIndex !== 0)', ')'),
     ),
     /reply admission must require the exact reply capability/,
   );
@@ -500,8 +500,8 @@ test('requires current reply capability and a proven existing one-to-one header'
     scheduledHandoffSourceErrors(
       replaceOnce(
         validSendServiceSource,
-        'capability.serverInfo?.supports_imessage_replies !== true',
-        'capability.serverInfo?.supports_imessage_replies === false',
+        '!imessageHelperLive(capability.serverInfo) ||',
+        'imessageHelperLive(capability.serverInfo) ||',
       ),
     ),
     /exact reply capability/,
@@ -708,8 +708,8 @@ test('keeps the plain-text route proof, exclusive dispatch, and certified retry 
       /plain-text admission/,
     ],
     [
-      'provenPlainTextChat && capability.serverInfo?.supports_imessage_plain_text === true',
-      'provenPlainTextChat || capability.serverInfo?.supports_imessage_plain_text === true',
+      'provenPlainTextChat && imessageHelperLive(capability.serverInfo)',
+      'provenPlainTextChat || imessageHelperLive(capability.serverInfo)',
       /plain-text route must require/,
     ],
     [

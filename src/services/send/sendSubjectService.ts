@@ -100,7 +100,7 @@ class SubjectTargetRejectedError extends Error {
 
 /**
  * FP-006: admit, dispatch and settle one text with a subject line, with no automatic replay. The
- * server routes it to the restored subject command only while `supports_imessage_subject` is on;
+ * server routes it to the restored subject command only while the extended iMessage commands are on;
  * with the switch off it would send the text without its subject, so the switch is checked from a
  * fresh capability read before admission and the request is never retried. A definite refusal
  * removes the bubble; an unknown outcome keeps it as "may have been delivered".

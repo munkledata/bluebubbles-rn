@@ -1031,7 +1031,7 @@ export function markRead(
   options: MarkReadOptions = {},
 ): Promise<void> {
   const isRcs = chatGuid.startsWith('RCS;-;');
-  // A group read marker is its own FP-006 switch (supports_imessage_group_read_state); with it
+  // A group read marker needs the extended iMessage commands; with it
   // off, a group stays local-only exactly as before.
   const isIMessageGroup = isValidIMessageGroupGuid(chatGuid);
   const readStateSync =

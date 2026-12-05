@@ -466,11 +466,11 @@ export interface SendTextParams {
  */
 export interface SendTextRestoredOptions {
   /**
-   * FP-006: the caller proved `supports_imessage_group_replies` / `supports_imessage_part_replies`
+   * FP-006: the caller proved the extended iMessage commands
    * for this exact reply, so a group chat and a part index up to 63 are admitted.
    */
   restoredReply?: boolean;
-  /** FP-006: the caller proved `supports_imessage_subject` for this exact iMessage chat. */
+  /** FP-006: the caller proved the extended iMessage commands for this exact iMessage chat. */
   restoredSubject?: boolean;
 }
 
@@ -868,7 +868,7 @@ function effectOutcomeUnknown(cause: unknown): ApiError {
 export async function sendEffect(
   http: HttpClient,
   params: SendEffectParams,
-  /** FP-006: the caller proved `supports_imessage_group_effects` for this exact group. */
+  /** FP-006: the caller proved the extended iMessage commands for this exact group. */
   restored: { restoredGroup?: boolean } = {},
 ): Promise<SendAck> {
   if (
@@ -976,7 +976,7 @@ export interface SendContactParams {
 export function sendContact(
   http: HttpClient,
   params: SendContactParams,
-  /** FP-006: the caller proved `supports_imessage_group_contact` for this exact iMessage group. */
+  /** FP-006: the caller proved the extended iMessage commands for this exact iMessage group. */
   restored: { restoredGroup?: boolean } = {},
 ): Promise<SendAck> {
   if (
@@ -1037,7 +1037,7 @@ function locationOutcomeUnknown(cause: unknown): ApiError {
 export async function sendLocation(
   http: HttpClient,
   params: SendLocationParams,
-  /** FP-006: the caller proved `supports_imessage_group_location` for this exact group. */
+  /** FP-006: the caller proved the extended iMessage commands for this exact group. */
   restored: { restoredGroup?: boolean } = {},
 ): Promise<SendAck> {
   if (
@@ -1254,7 +1254,7 @@ export interface SendReactionParams {
   /** Exact target part for multipart messages, including an explicit 0 on legacy servers. */
   partIndex: number;
   /**
-   * iMessage only, and only while server-info `supports_imessage_reaction_temp_guid` is true: a
+   * iMessage only: a
    * fresh one-time key for this tap. The server replays its first answer for a repeated key, so a
    * request whose connection dropped is retried once with the same key instead of failing.
    */
@@ -1364,7 +1364,7 @@ export interface EditMessageParams {
 export function editMessage(
   http: HttpClient,
   p: EditMessageParams,
-  /** FP-006: the caller proved `supports_imessage_group_edit` for this exact group. */
+  /** FP-006: the caller proved the extended iMessage commands for this exact group. */
   restored: { restoredGroup?: boolean } = {},
 ): Promise<SendAck> {
   if (
@@ -1414,7 +1414,7 @@ export interface UnsendMessageParams {
 export function unsendMessage(
   http: HttpClient,
   p: UnsendMessageParams,
-  /** FP-006: the caller proved `supports_imessage_group_unsend` for this exact group. */
+  /** FP-006: the caller proved the extended iMessage commands for this exact group. */
   restored: { restoredGroup?: boolean } = {},
 ): Promise<UnsendAck> {
   if (

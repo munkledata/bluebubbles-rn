@@ -57,7 +57,7 @@ let activeGroupCreate = false;
 
 /**
  * FP-006: create one iMessage group with its first message through the server's
- * `supports_imessage_group_create` route, with one HTTP attempt. Nothing is written locally here:
+ * extended group-create route, with one HTTP attempt. Nothing is written locally here:
  * the caller fetches the new chat through the ordinary single-chat sync afterwards.
  */
 export async function createExactIMessageGroup(

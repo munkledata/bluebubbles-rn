@@ -32,7 +32,7 @@ function seedGroup(raw: Database.Database, guid = CHAT_GUID): void {
 }
 
 function capability(
-  flags: Record<string, boolean> = {
+  flags: Record<string, unknown> = {
     capabilities: { imessage: { helper: false, files: false, extended: true } },
   },
 ) {

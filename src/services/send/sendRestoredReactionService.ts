@@ -18,7 +18,6 @@ import { graphemeBoundaries } from '@utils/grapheme';
 import { messageTargetCommitGuard } from './rcsAttemptCapability';
 import type { SendReactionArgs } from './sendReactionService';
 import { generateTempGuid } from './sendService';
-import { imessageHelperLive } from '@core/models/serverInfo';
 
 /** One emoji tapback glyph: one grapheme cluster, at most 64 UTF-8 bytes, no controls. */
 function isSingleTapbackEmoji(value: string | undefined): value is string {
