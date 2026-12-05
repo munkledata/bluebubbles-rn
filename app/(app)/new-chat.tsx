@@ -3,7 +3,7 @@ import * as Crypto from 'expo-crypto';
 import { File, Paths } from 'expo-file-system';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { showDialog } from '@ui/dialog/dialogStore';
 import { checkIMessageAvailability } from '@core/api/endpoints/handles';
@@ -13,6 +13,8 @@ import {
   imessageExtendedLive,
   imessageHelperLive,
 } from '@core/models/serverInfo';
+import { restoredAttachmentCaps } from '@core/models/imessageRestoredFeatures';
+import { isRcsChatGuid } from '@utils';
 import { currentRcsProviderEpoch } from '@core/rcs/providerIdentity';
 import { canonicalRecipientAddress } from '@core/recipientAddress';
 import { formatChatDate } from '@utils/date';
@@ -51,6 +53,7 @@ import {
 } from '@/services/realtime/deliveryCoordinator';
 import { send, sendImages } from '@/services/send';
 import { logger } from '@core/secure';
+import { imessageAttachmentRefusal } from '@features/conversations/imessageAttachmentRefusal';
 import { consumeForwardAttachmentHandoff } from '@features/conversations/forwardAttachmentHandoff';
 import { observeQueueAdmission } from '@features/conversations/observeQueueAdmission';
 import { useContactSearch } from '@features/contacts/useContactSearch';
@@ -214,6 +217,8 @@ export default function NewChatScreen(): React.JSX.Element {
   const imessageEnabled = useSessionStore((s) => imessageHelperLive(s.serverInfo));
   const exactIMessageTextSupported = useSessionStore((s) => imessageHelperLive(s.serverInfo));
   const groupCreateSupported = useSessionStore((s) => imessageExtendedLive(s.serverInfo));
+  const capsServerInfo = useSessionStore((s) => s.serverInfo);
+  const restoredCaps = useMemo(() => restoredAttachmentCaps(capsServerInfo), [capsServerInfo]);
   // Advisory only: the server's read-only lookup colours an iMessage recipient blue (reachable) or
   // green (not on iMessage). It never blocks Start or switches the service.
   const availabilitySupported = useSessionStore((s) => imessageHelperLive(s.serverInfo));
@@ -244,6 +249,8 @@ export default function NewChatScreen(): React.JSX.Element {
   // The helper create route sends the first text itself. Reuse this identity on an ambiguous
   // response and retry of the same authored message rather than sending it a second time.
   const createAttemptsRef = useRef(new Map<string, string>());
+  /** The existing chat and text already queued by a Start whose staged files then failed. */
+  const queuedExistingTextRef = useRef<string | null>(null);
   const [existingMatches, setExistingMatches] = useState<{
     recipientKey: string;
     matches: ExistingChatMatch[];
@@ -675,7 +682,7 @@ export default function NewChatScreen(): React.JSX.Element {
   const groupUsesOpenIt = choosesExisting && selectedMatch.isGroup;
 
   // FP-006: with the server's group-create switch on, two or more iMessage recipients start a new
-  // group. A share or staged file never takes this path (the first message is text only).
+  // group. A native share never takes this path; staged files follow the first text.
   const createsGroup =
     groupCreateSupported &&
     selectedService === 'iMessage' &&
@@ -715,8 +722,22 @@ export default function NewChatScreen(): React.JSX.Element {
       ? (staged.find((file) => file.size > MAX_RCS_ATTACHMENT_UPLOAD_BYTES) ?? null)
       : null;
 
-  // The server creates the thread by sending its required initial text. iMessage attachments are
-  // not restored yet, so keep staged files visible but refuse to start until they are removed.
+  // iMessage takes staged files only through the server's wide file route (the extended commands),
+  // and only what that route accepts. A native share stays blocked above.
+  const imessageStagedRefusal =
+    selectedService !== 'iMessage' || staged.length === 0
+      ? null
+      : !groupCreateSupported
+        ? 'iMessage attachments are not available on this server. Remove them or choose RCS to start.'
+        : imessageAttachmentRefusal(
+            staged.filter((file) => file.size > 0),
+            false,
+            { narrow: false, restored: true },
+            restoredCaps,
+          );
+
+  // The server creates the thread by sending its required initial text; staged files follow as
+  // their own messages once the conversation exists.
   const canStart =
     !accountUnavailable &&
     !busy &&
@@ -737,7 +758,7 @@ export default function NewChatScreen(): React.JSX.Element {
     !(createsGroup && anyNotOnIMessage) &&
     !groupMessageInvalid &&
     (selectedService !== 'iMessage' ||
-      (staged.length === 0 &&
+      (imessageStagedRefusal === null &&
         (sendsToExisting || imessageAddressValid || groupMembers !== null) &&
         !imessageTextTooLong));
 
@@ -788,11 +809,60 @@ export default function NewChatScreen(): React.JSX.Element {
     }
   };
 
+  /**
+   * Queue the staged files in an iMessage chat whose first text is already sent or queued. The
+   * chat must be known here first, so wait (bounded) for its own sync. True when nothing is left.
+   */
+  const sendStagedToIMessageChat = async (chatGuid: string): Promise<boolean> => {
+    if (staged.length === 0) return true;
+    let fetchWait: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      startChatRepair(chatGuid).catch(() => null),
+      new Promise<void>((resolve) => {
+        fetchWait = setTimeout(resolve, GROUP_CHAT_FETCH_WAIT_MS);
+      }),
+    ]);
+    clearTimeout(fetchWait);
+    if (!accountLease.isCurrent() || abandonedRef.current) return false;
+    const queuedUris = new Set<string>();
+    try {
+      await sendImages(
+        { chatGuid, images: staged, service: 'iMessage' },
+        accountLease,
+        presentSendIssue,
+        (admission) => {
+          if (!admission.queued || !accountLease.isCurrent()) return;
+          queuedUris.add(admission.uri);
+          setStaged((current) => current.filter((file) => file.uri !== admission.uri));
+        },
+      );
+    } catch (error) {
+      logger.warn('[new-chat] staged iMessage files were not queued', {
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      });
+    }
+    if (!accountLease.isCurrent() || abandonedRef.current) return false;
+    if (staged.every((file) => queuedUris.has(file.uri))) return true;
+    showDialog(
+      'Attachments Not Sent',
+      'Your message was sent, but one or more attachments could not be. They are still here: press Start to try them again. The message will not be sent twice.',
+    );
+    return false;
+  };
+
   /** Start with an existing chat selected: queue the message there, then open that chat. */
   const startInExistingChat = async (chatGuid: string): Promise<void> => {
     submissionInFlightRef.current = true;
     setBusy(true);
     try {
+      // A retry after the text was queued but a staged file was not sends only the files.
+      const textKey = JSON.stringify([chatGuid, message.trim()]);
+      if (queuedExistingTextRef.current === textKey) {
+        if (!(await sendStagedToIMessageChat(chatGuid))) return;
+        releaseForwardProtection();
+        navigateWithoutPrompt(() => router.replace(`/chat/${encodeURIComponent(chatGuid)}`));
+        return;
+      }
       // A refusal before the queue that shows no notice of its own (for example, capabilities
       // refreshed mid-admission) resolves null; a full queue has already shown its notice.
       let issuePresented = false;
@@ -825,8 +895,9 @@ export default function NewChatScreen(): React.JSX.Element {
         },
       );
       if (!queued || !accountLease.isCurrent() || abandonedRef.current) return;
-      // The bubble and the outgoing queue own the message now. Start needs every staged file
-      // removed for iMessage, so no forwarded file is left that needs its handoff pins.
+      // The bubble and the outgoing queue own the message now; staged iMessage files follow it.
+      queuedExistingTextRef.current = textKey;
+      if (!isRcsChatGuid(chatGuid) && !(await sendStagedToIMessageChat(chatGuid))) return;
       releaseForwardProtection();
       navigateWithoutPrompt(() => router.replace(`/chat/${encodeURIComponent(chatGuid)}`));
     } finally {
@@ -898,6 +969,8 @@ export default function NewChatScreen(): React.JSX.Element {
         ]);
         clearTimeout(fetchWait);
         if (!accountLease.isCurrent() || abandonedRef.current) return;
+        if (!(await sendStagedToIMessageChat(result.guid))) return;
+        releaseForwardProtection();
         navigateWithoutPrompt(() => router.replace(`/chat/${encodeURIComponent(result.guid)}`));
         return;
       }
@@ -1046,7 +1119,9 @@ export default function NewChatScreen(): React.JSX.Element {
           : await createNewChat([address], body, accountLease, selectedService, tempGuid);
       if (!accountLease.isCurrent() || abandonedRef.current) return;
       // Send any shared files into the new (or matched) chat.
-      if (staged.length > 0) {
+      if (staged.length > 0 && selectedService === 'iMessage') {
+        if (!(await sendStagedToIMessageChat(guid))) return;
+      } else if (staged.length > 0) {
         const sent = identity
           ? await sendImages(
               { chatGuid: guid, images: staged, shareIntake: identity },
@@ -1303,7 +1378,7 @@ export default function NewChatScreen(): React.JSX.Element {
             {selectedService === 'iMessage'
               ? imessageEnabled
                 ? groupCreateSupported
-                  ? 'New iMessage conversations and groups support text only.'
+                  ? 'New iMessage conversations and groups start with a text. Attachments follow as their own messages.'
                   : 'New iMessage conversations support one recipient and text only.'
                 : 'Starting a new iMessage conversation requires the Messages helper.'
               : rcsEnabled
@@ -1383,9 +1458,9 @@ export default function NewChatScreen(): React.JSX.Element {
             </Text>
           ) : null}
 
-          {selectedService === 'iMessage' && staged.length > 0 ? (
+          {imessageStagedRefusal !== null ? (
             <Text style={[styles.rcsNote, { color: theme.color.secondaryLabel }]}>
-              iMessage attachments are not available yet. Remove them or choose RCS to start.
+              {imessageStagedRefusal}
             </Text>
           ) : null}
 

@@ -2350,7 +2350,7 @@ describe('NewChatScreen — RCS file size limit', () => {
     expect(startDisabled()).toBe(true);
     expect(
       screen.getByText(
-        'iMessage attachments are not available yet. Remove them or choose RCS to start.',
+        'iMessage attachments are not available on this server. Remove them or choose RCS to start.',
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/larger than RCS allows/)).toBeNull();
@@ -2719,6 +2719,79 @@ describe('NewChatScreen — new iMessage group (FP-006 group create)', () => {
       true,
     );
     expect(mockCreateAppleGroup).not.toHaveBeenCalled();
+  });
+
+  async function stageForwardedPicture(): Promise<{ uri: string }> {
+    const uri = 'file:///data/doc/attachments/IMG_0002.jpeg';
+    const nonce = '22222222-2222-4222-8222-222222222222';
+    mockFiles[uri] = { exists: true, size: 1234 };
+    stageForwardAttachmentHandoff({
+      nonce,
+      attachments: [{ uri, name: 'IMG_0002.jpeg', mimeType: 'image/jpeg' }],
+      isCurrent: () => true,
+    });
+    mockSearchParams = { forwardAttachmentHandoff: nonce };
+    return { uri };
+  }
+
+  it('sends a staged file into the new group after its first text, then opens it', async () => {
+    useGroupCreate(true);
+    const { uri } = await stageForwardedPicture();
+    mockSendImages.mockImplementation(async (_args, _lease, _issue, onAdmission) => {
+      onAdmission({ uri, queued: true, tempGuid: 'temp-file' });
+      return [{ tempGuid: 'temp-file' }];
+    });
+    await renderWithTheme(<NewChatScreen />);
+    await draftGroup();
+    await start();
+
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledWith('/chat/iMessage%3B%2B%3Bchat-new-group'),
+    );
+    expect(mockSendImages).toHaveBeenCalledTimes(1);
+    expect(mockSendImages.mock.calls[0]?.[0]).toEqual({
+      chatGuid: GROUP_GUID,
+      images: [{ uri, name: 'IMG_0002.jpeg', mimeType: 'image/jpeg', size: 1234 }],
+      service: 'iMessage',
+    });
+    expect(mockCreateAppleGroup.mock.invocationCallOrder[0]!).toBeLessThan(
+      mockSendImages.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('stays with the file, and says the text went, when the staged file is not queued', async () => {
+    useGroupCreate(true);
+    await stageForwardedPicture();
+    mockSendImages.mockResolvedValue(null);
+    await renderWithTheme(<NewChatScreen />);
+    await draftGroup();
+    await start();
+
+    await waitFor(() => expect(mockSendImages).toHaveBeenCalledTimes(1));
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Remove attachment')).toBeTruthy();
+
+    // Start again replays the same group request id instead of creating a second group.
+    await start();
+    await waitFor(() => expect(mockSendImages).toHaveBeenCalledTimes(2));
+    expect(mockCreateAppleGroup.mock.calls[1]?.[0].tempGuid).toBe(
+      mockCreateAppleGroup.mock.calls[0]?.[0].tempGuid,
+    );
+  });
+
+  it('keeps Start off for a staged file while the server lacks the wide file route', async () => {
+    useGroupCreate(false);
+    await stageForwardedPicture();
+    await renderWithTheme(<NewChatScreen />);
+    await addRecipient('+15557770001');
+    await act(async () => {
+      fireEvent.changeText(screen.getByPlaceholderText('Message'), 'hi');
+    });
+
+    expect(screen.getByText(/iMessage attachments are not available on this server/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start' }).props.accessibilityState.disabled).toBe(
+      true,
+    );
   });
 
   it('opens the new group without waiting for a slow chat fetch', async () => {
