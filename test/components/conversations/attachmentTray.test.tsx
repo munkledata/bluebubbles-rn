@@ -192,6 +192,26 @@ describe('AttachmentTray — always-visible controls', () => {
     );
   });
 
+  it("leaves out Gator's auto-saved pictures and reads on to fill the tray with the user's own", async () => {
+    getPerm.mockResolvedValue({ granted: true, canAskAgain: true, accessPrivileges: 'all' });
+    const saved = (n: number): typeof PHOTO => ({
+      ...PHOTO,
+      id: `g${n}`,
+      uri: `file:///storage/emulated/0/Pictures/Gator/g${n}.jpg`,
+    });
+    getAssets
+      .mockResolvedValueOnce({ assets: [saved(1), saved(2)], hasNextPage: true, endCursor: 'c1' })
+      .mockResolvedValueOnce({
+        assets: [saved(3), { ...PHOTO, uri: 'file:///storage/emulated/0/DCIM/Screenshots/s.png' }],
+        hasNextPage: false,
+        endCursor: 'c2',
+      });
+    await renderWithTheme(<AttachmentTray onPick={jest.fn()} onPickFiles={jest.fn()} />);
+    expect(await screen.findAllByLabelText('Attach photo')).toHaveLength(1);
+    expect(getAssets).toHaveBeenCalledTimes(2);
+    expect(getAssets).toHaveBeenLastCalledWith(expect.objectContaining({ after: 'c1' }));
+  });
+
   it('mounts only the first thumbnails until the row is scrolled', async () => {
     grantWith(Array.from({ length: 20 }, (_, i) => ({ ...PHOTO, id: `p${i}` })));
     await renderWithTheme(<AttachmentTray onPick={jest.fn()} onPickFiles={jest.fn()} />);

@@ -23,6 +23,7 @@ import { readableTextOn, useTheme } from '../theme';
 import { showToast } from '../toast/toastStore';
 import { useScreenAccountLease } from '@ui/hooks/useScreenAccountLease';
 import { saveCameraCaptureChat } from '@/services/cameraCapture';
+import { GATOR_ALBUM } from '@/services/media';
 import { rememberTrayPreview } from './trayPreview';
 
 /** A photo/video/file the composer has staged but not yet sent (shape sendImages accepts). */
@@ -42,6 +43,18 @@ export interface PendingAttachment {
 export const ATTACHMENT_TRAY_HEIGHT = 104;
 const THUMB = 84;
 const INITIAL_THUMBS = 8;
+const TRAY_ASSETS = 40;
+const TRAY_MAX_PAGES = 5;
+
+function isGatorAlbumAsset(asset: MediaLibrary.Asset): boolean {
+  let path = asset.uri;
+  try {
+    path = decodeURIComponent(asset.uri);
+  } catch {
+    // Keep the raw URI.
+  }
+  return path.includes(`/Pictures/${GATOR_ALBUM}/`);
+}
 
 /**
  * The tray thumbnail's source. On Android a numeric asset id is the MediaStore row, so the strip
@@ -197,19 +210,32 @@ export function AttachmentTray({
   const loadAssets = useCallback(async (): Promise<void> => {
     if (!isCurrent()) return;
     try {
-      const result = await MediaLibrary.getAssetsAsync({
-        first: 40,
-        mediaType:
-          imessageImageOnly && !imessageVideoAllowed
-            ? [MediaLibrary.MediaType.photo]
-            : [MediaLibrary.MediaType.photo, MediaLibrary.MediaType.video],
-        // Newest first by when the file last changed, which Android always records. "Date taken"
-        // is empty for many screenshots, downloads and saved pictures, and sorting by it put those
-        // after every camera photo, so they never made it into the tray.
-        sortBy: [[MediaLibrary.SortBy.modificationTime, false]],
-      });
+      const mediaType =
+        imessageImageOnly && !imessageVideoAllowed
+          ? [MediaLibrary.MediaType.photo]
+          : [MediaLibrary.MediaType.photo, MediaLibrary.MediaType.video];
+      // Pictures Gator auto-saved from chats are left out: they are received, not the user's own,
+      // and a busy chat otherwise fills the whole tray with them. The library cannot exclude an
+      // album, so read a few pages and drop them here.
+      const own: MediaLibrary.Asset[] = [];
+      let after: string | undefined;
+      for (let page = 0; page < TRAY_MAX_PAGES && own.length < TRAY_ASSETS; page += 1) {
+        const result = await MediaLibrary.getAssetsAsync({
+          first: TRAY_ASSETS,
+          after,
+          mediaType,
+          // Newest first by when the file last changed, which Android always records. "Date
+          // taken" is empty for many screenshots, downloads and saved pictures, and sorting by it
+          // put those after every camera photo, so they never made it into the tray.
+          sortBy: [[MediaLibrary.SortBy.modificationTime, false]],
+        });
+        if (!isCurrent()) return;
+        own.push(...result.assets.filter((asset) => !isGatorAlbumAsset(asset)));
+        if (!result.hasNextPage) break;
+        after = result.endCursor;
+      }
       if (!isCurrent()) return;
-      setAssets(result.assets);
+      setAssets(own.slice(0, TRAY_ASSETS));
       setMediaPermission('granted');
       setPermissionDialogVisible(false);
     } catch (error) {
