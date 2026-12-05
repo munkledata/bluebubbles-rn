@@ -154,6 +154,28 @@ function canUnsendExactPlainTextPartZero(msg: EnrichedMessage, now: number): boo
   );
 }
 
+/** The words of the remote-delete confirmation and its outcomes, for the Mac and for the phone. */
+const MAC_REMOTE_DELETE_COPY = {
+  title: 'Delete from Mac?',
+  body: 'Delete this whole message from Messages on your Mac? If Messages in iCloud is enabled, it may also be deleted from your other Apple devices. This does not unsend it for anyone else.',
+  confirm: 'Delete from Mac',
+  unavailable: 'This message can no longer be safely deleted from the Mac.',
+  notDeletedTitle: 'Not Deleted from Mac',
+  notDeleted: 'The message was not deleted from the Mac.',
+  unknown:
+    'Couldn’t confirm whether the message was deleted. Check Messages on your Mac before trying again.',
+} as const;
+const RCS_REMOTE_DELETE_COPY = {
+  title: 'Delete from Phone?',
+  body: 'Delete this whole message from Google Messages on your phone? This does not unsend it for anyone else.',
+  confirm: 'Delete from Phone',
+  unavailable: 'This message can no longer be safely deleted from the phone.',
+  notDeletedTitle: 'Not Deleted from Phone',
+  notDeleted: 'The message was not deleted from the phone.',
+  unknown:
+    'Couldn’t confirm whether the message was deleted. Check Google Messages on your phone before trying again.',
+} as const;
+
 /** Whole-message deletion needs stable server identity but deliberately does not inspect parts. */
 function canRemoteDeleteWholeMessage(msg: EnrichedMessage): boolean {
   return (
@@ -213,7 +235,7 @@ export interface MessageActionsArgs {
   /** Proven existing one-to-one chat plus live narrow helper unsend capability. */
   imessageUnsendsAvailable?: boolean;
   /** Proven existing one-to-one or group chat plus live whole-message remote-delete capability. */
-  imessageRemoteDeleteAvailable?: boolean;
+  remoteDeleteAvailable?: boolean;
   /** Select one exact message-part-zero target for the composer. */
   setReplyTo?: (preview: MessagePreview | null) => void;
   /** Switch the existing composer into exact-part-zero edit mode. */
@@ -247,7 +269,7 @@ export function useMessageActions({
   imessagePartRepliesAvailable = false,
   imessageEditsAvailable = false,
   imessageUnsendsAvailable = false,
-  imessageRemoteDeleteAvailable = false,
+  remoteDeleteAvailable = false,
   setReplyTo,
   setEditing,
   refreshMessages,
@@ -282,6 +304,17 @@ export function useMessageActions({
     }
     return current;
   };
+
+  // Whole-message remote delete: any confirmed message of the pairing in an RCS chat (deleted on the
+  // phone), or a confirmed iMessage (deleted on the Mac).
+  const canRemoteDelete = useCallback(
+    (msg: EnrichedMessage): boolean =>
+      isRcsChatGuid(guid)
+        ? canTargetRcsReply(msg, rcsProviderEpoch)
+        : canRemoteDeleteWholeMessage(msg),
+    [guid, rcsProviderEpoch],
+  );
+  const remoteDeleteCopy = isRcsChatGuid(guid) ? RCS_REMOTE_DELETE_COPY : MAC_REMOTE_DELETE_COPY;
 
   // The part a reply to this message targets: part 0 of a whole RCS message, or the exact iMessage
   // part. Undefined when the message cannot be replied to.
@@ -321,8 +354,7 @@ export function useMessageActions({
       const imessageEdit = imessageEditsAvailable && canEditExactPlainTextPartZero(msg, Date.now());
       const imessageUnsend =
         imessageUnsendsAvailable && canUnsendExactPlainTextPartZero(msg, Date.now());
-      const imessageRemoteDelete =
-        imessageRemoteDeleteAvailable && canRemoteDeleteWholeMessage(msg);
+      const imessageRemoteDelete = remoteDeleteAvailable && canRemoteDelete(msg);
       const canReact = rcsReaction || imessageReaction;
       const mine = canReact
         ? msg.reactions
@@ -390,6 +422,7 @@ export function useMessageActions({
       });
     },
     [
+      canRemoteDelete,
       guid,
       imessageEditsAvailable,
       imessageEmojiReactionsAvailable,
@@ -397,7 +430,7 @@ export function useMessageActions({
       imessageReactionsAvailable,
       replyPartOf,
       repliesAvailable,
-      imessageRemoteDeleteAvailable,
+      remoteDeleteAvailable,
       imessageUnsendsAvailable,
       rcsEnabled,
       rcsProviderEpoch,
@@ -561,59 +594,46 @@ export function useMessageActions({
   const onRemoteDeleteSelected = (): void => {
     const initial = currentSelectedMessage();
     if (
-      !imessageRemoteDeleteAvailable ||
+      !remoteDeleteAvailable ||
       selected?.canRemoteDeleteFromMac !== true ||
       !initial ||
-      !canRemoteDeleteWholeMessage(initial)
+      !canRemoteDelete(initial)
     ) {
       return;
     }
     const targetGuid = initial.guid;
-    showDialog(
-      'Delete from Mac?',
-      'Delete this whole message from Messages on your Mac? If Messages in iCloud is enabled, it may also be deleted from your other Apple devices. This does not unsend it for anyone else.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete from Mac',
-          style: 'destructive',
-          onPress: () => {
-            if (imessageRemoteDeleteInFlight.current) return;
-            const current = messagesRef.current.find((message) => message.guid === targetGuid);
-            if (!current || !canRemoteDeleteWholeMessage(current)) {
-              showDialog(
-                'Remote Delete Unavailable',
-                'This message can no longer be safely deleted from the Mac.',
-              );
-              return;
-            }
-            imessageRemoteDeleteInFlight.current = true;
-            void deleteMessageFromMac({ messageGuid: current.guid, chatGuid: guid }, screenLease)
-              .then((result) => {
-                if (!screenLease.isCurrent()) return;
-                if (result == null || result.status === 'rejected') {
-                  showDialog('Not Deleted from Mac', 'The message was not deleted from the Mac.');
-                } else if (result.status === 'outcome-unknown') {
-                  showDialog(
-                    'Deletion Not Confirmed',
-                    'Couldn’t confirm whether the message was deleted. Check Messages on your Mac before trying again.',
-                  );
-                }
-              })
-              .catch(() => {
-                if (!screenLease.isCurrent()) return;
-                showDialog(
-                  'Deletion Not Confirmed',
-                  'Couldn’t confirm whether the message was deleted. Check Messages on your Mac before trying again.',
-                );
-              })
-              .finally(() => {
-                imessageRemoteDeleteInFlight.current = false;
-              });
-          },
+    showDialog(remoteDeleteCopy.title, remoteDeleteCopy.body, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: remoteDeleteCopy.confirm,
+        style: 'destructive',
+        onPress: () => {
+          if (imessageRemoteDeleteInFlight.current) return;
+          const current = messagesRef.current.find((message) => message.guid === targetGuid);
+          if (!current || !canRemoteDelete(current)) {
+            showDialog('Remote Delete Unavailable', remoteDeleteCopy.unavailable);
+            return;
+          }
+          imessageRemoteDeleteInFlight.current = true;
+          void deleteMessageFromMac({ messageGuid: current.guid, chatGuid: guid }, screenLease)
+            .then((result) => {
+              if (!screenLease.isCurrent()) return;
+              if (result == null || result.status === 'rejected') {
+                showDialog(remoteDeleteCopy.notDeletedTitle, remoteDeleteCopy.notDeleted);
+              } else if (result.status === 'outcome-unknown') {
+                showDialog('Deletion Not Confirmed', remoteDeleteCopy.unknown);
+              }
+            })
+            .catch(() => {
+              if (!screenLease.isCurrent()) return;
+              showDialog('Deletion Not Confirmed', remoteDeleteCopy.unknown);
+            })
+            .finally(() => {
+              imessageRemoteDeleteInFlight.current = false;
+            });
         },
-      ],
-    );
+      },
+    ]);
   };
 
   // Read-only received-message affordances do not depend on the retired helper send path.
@@ -1131,7 +1151,7 @@ export function useMessageActions({
     ...(repliesAvailable ? { onSwipeReply, onReplyToSelected } : {}),
     ...(imessageEditsAvailable ? { onEditSelected } : {}),
     ...(imessageUnsendsAvailable ? { onUnsendSelected, onCheckUnsend } : {}),
-    ...(imessageRemoteDeleteAvailable ? { onRemoteDeleteSelected } : {}),
+    ...(remoteDeleteAvailable ? { onRemoteDeleteSelected } : {}),
     onToggleSelect,
     onEnterSelect,
     onBulkCopy,

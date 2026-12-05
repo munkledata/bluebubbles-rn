@@ -48,12 +48,7 @@ describe('remote delete endpoint addressing', () => {
           ),
         ).not.toThrow();
       }
-      for (const chatGuid of [
-        'SMS;+;chat123456789',
-        'RCS;-;+15551234567',
-        'any;+;',
-        ' any;+;chat123456789',
-      ]) {
+      for (const chatGuid of ['SMS;+;chat123456789', 'any;+;', ' any;+;chat123456789']) {
         expect(() =>
           remoteDeleteMessage(
             fakeHttp().http,
@@ -62,6 +57,14 @@ describe('remote delete endpoint addressing', () => {
           ),
         ).toThrow('exact existing iMessage conversation');
       }
+      // An RCS chat takes only an RCS message of its own pairing.
+      expect(() =>
+        remoteDeleteMessage(
+          fakeHttp().http,
+          { chatGuid: 'RCS;-;+15551234567', messageGuid: MESSAGE_GUID },
+          { restoredGroup },
+        ),
+      ).toThrow('exact RCS message');
     },
   );
 });

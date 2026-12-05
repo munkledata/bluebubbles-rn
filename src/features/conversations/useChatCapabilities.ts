@@ -59,7 +59,7 @@ export interface ChatCapabilities {
   imessagePartRepliesAvailable: boolean;
   imessageEditsAvailable: boolean;
   imessageUnsendsAvailable: boolean;
-  imessageRemoteDeleteAvailable: boolean;
+  remoteDeleteAvailable: boolean;
   imessageEffectsAvailable: boolean;
   imessageFormattedAvailable: boolean;
   /** FP-006: a subject line on plain text, one-to-one or in a proven all-iMessage group. */
@@ -191,7 +191,9 @@ export function useChatCapabilities(
     imessagePartRepliesAvailable: repliesAvailable && extended,
     imessageEditsAvailable: helper && (oneToOne || (extended && restoredGroup)),
     imessageUnsendsAvailable: helper && (oneToOne || (extended && restoredGroup)),
-    imessageRemoteDeleteAvailable: helper && (oneToOne || narrowGroupTarget),
+    // An RCS message is deleted on the paired phone; an iMessage on the Mac, through the helper.
+    remoteDeleteAvailable:
+      rcsInteractiveFeaturesAvailable || (helper && (oneToOne || narrowGroupTarget)),
     imessageEffectsAvailable:
       helper && ((oneToOne && header?.participantCount === 1) || (extended && restoredGroup)),
     imessageFormattedAvailable: helper && oneToOne,

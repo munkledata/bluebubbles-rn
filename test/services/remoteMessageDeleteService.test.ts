@@ -295,3 +295,83 @@ describe('whole-message remote deletion', () => {
     expect(transport.post).not.toHaveBeenCalled();
   });
 });
+
+describe('RCS whole-message remote deletion', () => {
+  const EPOCH = `gpe1_${'A'.repeat(43)}`;
+  const OTHER_EPOCH = `gpe1_${'B'.repeat(42)}A`;
+  const scoped = (prefix: string, epoch: string, id: string): string =>
+    `${prefix}g1.${epoch}.${Buffer.from(id).toString('base64url')}`;
+  const RCS_CHAT = scoped('RCS;-;', EPOCH, 'thread');
+  const RCS_MESSAGE = scoped('rcs-', EPOCH, 'm1');
+  const rcsCapability = (epoch = EPOCH) =>
+    fixedRcsCapabilitySource(
+      ServerInfo.parse({
+        version: 'test',
+        rcs: true,
+        rcs_provider_epoch: epoch,
+        supports_rcs_epoch_qualified_ids: true,
+      }),
+    );
+  let db: TestDb;
+  let raw: Database.Database;
+
+  beforeEach(async () => {
+    ({ db, raw } = await createTestDb());
+    const chat = raw.prepare('INSERT INTO chats(guid, style) VALUES (?, 45)').run(RCS_CHAT);
+    raw
+      .prepare(
+        `INSERT INTO messages(guid, chat_id, text, is_from_me, date_created, send_state)
+         VALUES (?, ?, 'delete me', 0, 100, 'sent')`,
+      )
+      .run(RCS_MESSAGE, Number(chat.lastInsertRowid));
+  });
+
+  afterEach(() => raw.close());
+
+  it('asks the server to delete it on the phone, then tombstones it locally', async () => {
+    const transport = fakeHttp(async () => ({ deleted: true, guid: RCS_MESSAGE }));
+
+    await expect(
+      remoteDeleteExactIMessage(
+        db,
+        transport.http,
+        { chatGuid: RCS_CHAT, messageGuid: RCS_MESSAGE },
+        6_000,
+        undefined,
+        rcsCapability(),
+      ),
+    ).resolves.toEqual({ status: 'accepted' });
+
+    expect(transport.post.mock.calls[0]).toEqual([
+      `/message/${encodeURIComponent(RCS_MESSAGE)}/remote-delete`,
+      expect.anything(),
+      { captureErrorDetail: true, retry: false, json: { chatGuid: RCS_CHAT } },
+    ]);
+    expect(
+      raw.prepare('SELECT date_deleted FROM messages WHERE guid = ?').get(RCS_MESSAGE),
+    ).toEqual({ date_deleted: 6_000 });
+  });
+
+  it('refuses another pairing or a message of another pairing before any request', async () => {
+    const transport = fakeHttp(async () => ({ deleted: true, guid: RCS_MESSAGE }));
+    const run = (messageGuid: string, capability = rcsCapability()) =>
+      remoteDeleteExactIMessage(
+        db,
+        transport.http,
+        { chatGuid: RCS_CHAT, messageGuid },
+        6_000,
+        undefined,
+        capability,
+      );
+
+    await expect(run(RCS_MESSAGE, rcsCapability(OTHER_EPOCH))).resolves.toEqual({
+      status: 'rejected',
+    });
+    await expect(run(scoped('rcs-', OTHER_EPOCH, 'm1'))).resolves.toEqual({ status: 'rejected' });
+
+    expect(transport.post).not.toHaveBeenCalled();
+    expect(
+      raw.prepare('SELECT date_deleted FROM messages WHERE guid = ?').get(RCS_MESSAGE),
+    ).toEqual({ date_deleted: null });
+  });
+});

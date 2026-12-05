@@ -149,7 +149,7 @@ async function mount(
         messages: liveMessages,
         imessageEditsAvailable: edit?.enabled,
         imessageUnsendsAvailable: unsendEnabled,
-        imessageRemoteDeleteAvailable: remoteDeleteEnabled,
+        remoteDeleteAvailable: remoteDeleteEnabled,
         setEditing: edit?.setEditing,
         refreshMessages,
       }),

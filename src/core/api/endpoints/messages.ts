@@ -8,6 +8,7 @@ import { isSupportedIMessageEffectId } from '@core/effects';
 import {
   looksLikeRcsChatGuid,
   looksLikeRcsMessageGuid,
+  parseRcsChatGuid,
   parseRcsMessageGuid,
 } from '@core/rcs/providerIdentity';
 import { ApiError } from '../errors';
@@ -1470,7 +1471,7 @@ export function unsendMessage(
 }
 
 export interface RemoteDeleteMessageParams {
-  /** Exact existing iMessage chat that owns the whole message. */
+  /** Exact existing iMessage or RCS chat that owns the whole message. */
   chatGuid: string;
   /** Exact server GUID of the whole message. Part deletion is deliberately unsupported. */
   messageGuid: string;
@@ -1486,6 +1487,23 @@ export function remoteDeleteMessage(
   /** FP-006: the caller proved the restored gate is open, so the server also takes `any;+;`. */
   restored: { restoredGroup?: boolean } = {},
 ): Promise<RemoteDeleteAck> {
+  if (/^rcs;-;/i.test(p.chatGuid)) {
+    // An RCS message is deleted from Google Messages on the paired phone.
+    const chat = parseRcsChatGuid(p.chatGuid);
+    const message = parseRcsMessageGuid(p.messageGuid);
+    if (!chat || !message || chat.providerEpoch !== message.providerEpoch) {
+      throw new Error('Remote deletion needs an exact RCS message of this conversation’s pairing.');
+    }
+    return http.post(
+      `/message/${encodeURIComponent(p.messageGuid)}/remote-delete`,
+      RemoteDeleteAck,
+      {
+        captureErrorDetail: true,
+        retry: false,
+        json: { chatGuid: p.chatGuid },
+      },
+    );
+  }
   if (
     !(
       restored.restoredGroup === true

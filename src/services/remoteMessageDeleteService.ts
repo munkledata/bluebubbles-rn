@@ -2,7 +2,12 @@ import { remoteDeleteMessage as postRemoteDeleteMessage } from '@core/api/endpoi
 import { ApiError } from '@core/api/errors';
 import type { HttpClient } from '@core/api/http';
 import { restoredGroupCommandsAcceptAnyPrefix } from '@core/models/imessageRestoredFeatures';
-import { looksLikeRcsMessageGuid } from '@core/rcs/providerIdentity';
+import {
+  currentRcsProviderEpoch,
+  looksLikeRcsMessageGuid,
+  parseRcsChatGuid,
+  parseRcsMessageGuid,
+} from '@core/rcs/providerIdentity';
 import { logger } from '@core/secure';
 import {
   deleteMessageLocalWithinTransaction,
@@ -27,6 +32,9 @@ const DEFINITE_REMOTE_DELETE_FAILURES = new Map<string, number>([
   ['imessage_remote_delete_invalid_target', 400],
   ['imessage_remote_delete_unavailable', 503],
   ['imessage_remote_delete_rejected', 409],
+  // Refused before the phone was asked (RCS off, bridge restarting, another pairing).
+  ['rcs_unavailable', 503],
+  ['bridge_unavailable', 503],
 ]);
 
 export interface RemoteDeleteMessageArgs {
@@ -72,8 +80,20 @@ function isBoundedIdentifier(value: string): boolean {
   return utf8Decode(bytes) === value;
 }
 
+/** The pairing an RCS chat and its message both belong to, or null when they are not such a pair. */
+function rcsRemoteDeleteEpoch(args: RemoteDeleteMessageArgs): string | null {
+  const chat = parseRcsChatGuid(args.chatGuid);
+  const message = parseRcsMessageGuid(args.messageGuid);
+  return chat && message && chat.providerEpoch === message.providerEpoch
+    ? chat.providerEpoch
+    : null;
+}
+
 /** The shape only: whether the server takes an `any;+;` group right now is proved later. */
 function hasExactRemoteDeleteShape(args: RemoteDeleteMessageArgs): boolean {
+  if (rcsRemoteDeleteEpoch(args) !== null) {
+    return isBoundedIdentifier(args.chatGuid) && isBoundedIdentifier(args.messageGuid);
+  }
   return (
     /^(?:iMessage|any);[+-];.+$/u.test(args.chatGuid) &&
     isBoundedIdentifier(args.chatGuid) &&
@@ -101,7 +121,8 @@ function isEligibleIMessageChat(
 }
 
 /**
- * Delete one whole stored message from Messages on the Mac with one non-retrying HTTP attempt.
+ * Delete one whole stored message from Messages on the Mac, or an RCS message from Google Messages
+ * on the paired phone, with one non-retrying HTTP attempt.
  * The phone tombstone is written only after the exact server acknowledgement; failure and ambiguity
  * deliberately leave the local row visible so the user can inspect Messages before acting again.
  */
@@ -134,7 +155,13 @@ export async function remoteDeleteExactIMessage(
     }
 
     const capabilityGuard = sendCapabilityCommitGuard(transport.admissionGuard, capabilitySource);
-    if (!imessageHelperLive(capability.serverInfo)) {
+    const rcsEpoch = rcsRemoteDeleteEpoch(args);
+    if (
+      rcsEpoch !== null
+        ? capability.serverInfo?.rcs !== true ||
+          currentRcsProviderEpoch(capability.serverInfo) !== rcsEpoch
+        : !imessageHelperLive(capability.serverInfo)
+    ) {
       return { status: 'rejected' };
     }
     // bbd also accepts an `any;+;` group while its FP-006 gate is open. The capability guard below
@@ -144,7 +171,11 @@ export async function remoteDeleteExactIMessage(
     try {
       const header = await getChatHeader(db, args.chatGuid);
       if (!capabilityGuard()) throw new DbCommitGuardRejectedError();
-      if (!isEligibleIMessageChat(header, args.chatGuid, restoredGroup)) {
+      if (
+        rcsEpoch !== null
+          ? header?.guid !== args.chatGuid
+          : !isEligibleIMessageChat(header, args.chatGuid, restoredGroup)
+      ) {
         return { status: 'rejected' };
       }
 

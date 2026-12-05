@@ -48,7 +48,7 @@ function deferred<T>(): Deferred<T> {
 
 function fakeHttp(impl: (json: unknown) => Promise<unknown>): HttpClient {
   return fakeHttpJsonClient(impl, {
-    get: async () => ({ private_api: true, server_version: '2.0.67' }),
+    get: async () => ({ private_api: true, server_version: '2.0.68' }),
   });
 }
 

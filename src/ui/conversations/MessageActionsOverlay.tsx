@@ -112,6 +112,8 @@ interface MessageActionsOverlayProps {
   onUnsend?: () => void;
   /** Confirm and delete this whole message from Messages on the Mac; never a part or whole chat. */
   onRemoteDeleteFromMac?: () => void;
+  /** The remote-delete row's label; an RCS chat deletes from the phone instead of the Mac. */
+  remoteDeleteLabel?: string;
   /** Forward the message text and/or downloaded attachments (opens the new-message composer). */
   onForward?: () => void;
   /** Group chats only: open (or start) a one-to-one chat with this message's sender. */
@@ -163,6 +165,7 @@ export function MessageActionsOverlay({
   onEdit,
   onUnsend,
   onRemoteDeleteFromMac,
+  remoteDeleteLabel = 'Delete from Mac',
   onForward,
   onMessageSender,
   onSave,
@@ -403,7 +406,7 @@ export function MessageActionsOverlay({
   ) {
     actions.push({
       key: 'remote-delete',
-      label: 'Delete from Mac',
+      label: remoteDeleteLabel,
       onPress: onRemoteDeleteFromMac,
       destructive: true,
     });

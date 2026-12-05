@@ -162,7 +162,7 @@ function ChatScreenInner({
     imessagePartRepliesAvailable,
     imessageEditsAvailable,
     imessageUnsendsAvailable,
-    imessageRemoteDeleteAvailable,
+    remoteDeleteAvailable,
     imessageEffectsAvailable,
     imessageFormattedAvailable,
     imessageSubjectAvailable,
@@ -392,7 +392,7 @@ function ChatScreenInner({
     imessagePartRepliesAvailable,
     imessageEditsAvailable,
     imessageUnsendsAvailable,
-    imessageRemoteDeleteAvailable,
+    remoteDeleteAvailable,
     setReplyTo,
     setEditing,
     refreshMessages: refreshWindow,
@@ -425,14 +425,13 @@ function ChatScreenInner({
         imessageEditsAvailable && selected.editPartIndex === 0 ? (0 as const) : undefined,
       unsendPartIndex:
         imessageUnsendsAvailable && selected.unsendPartIndex === 0 ? (0 as const) : undefined,
-      canRemoteDeleteFromMac:
-        imessageRemoteDeleteAvailable && selected.canRemoteDeleteFromMac === true,
+      canRemoteDeleteFromMac: remoteDeleteAvailable && selected.canRemoteDeleteFromMac === true,
     };
   }, [
     imessageReactionsAvailable,
     repliesAvailable,
     imessagePartRepliesAvailable,
-    imessageRemoteDeleteAvailable,
+    remoteDeleteAvailable,
     imessageEditsAvailable,
     imessageUnsendsAvailable,
     rcsInteractiveFeaturesAvailable,
@@ -1090,8 +1089,11 @@ function ChatScreenInner({
         {...(repliesAvailable ? { onReply: onReplyToSelected } : {})}
         {...(imessageEditsAvailable ? { onEdit: onEditSelected } : {})}
         {...(imessageUnsendsAvailable ? { onUnsend: onUnsendSelected } : {})}
-        {...(imessageRemoteDeleteAvailable
-          ? { onRemoteDeleteFromMac: onRemoteDeleteSelected }
+        {...(remoteDeleteAvailable
+          ? {
+              onRemoteDeleteFromMac: onRemoteDeleteSelected,
+              ...(chatService === 'RCS' ? { remoteDeleteLabel: 'Delete from Phone' } : {}),
+            }
           : {})}
         onForward={newChatAvailable ? onForwardSelected : undefined}
         onMessageSender={isGroup ? onMessageSenderSelected : undefined}

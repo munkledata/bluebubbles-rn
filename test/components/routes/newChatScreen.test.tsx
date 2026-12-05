@@ -2417,7 +2417,7 @@ describe('NewChatScreen — RCS find-or-create', () => {
         private_api: true,
         rcs: true,
         supports_rcs_send_attempt_ownership: true,
-        server_version: '2.0.67',
+        server_version: '2.0.68',
         ...RCS_SERVER_IDENTITY,
       }),
     });

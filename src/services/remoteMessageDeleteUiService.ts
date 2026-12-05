@@ -1,5 +1,8 @@
 import { getDatabase } from '@db/database';
-import { runCapabilityGatedAccountAction } from './capabilityGatedAction';
+import {
+  runCapabilityGatedAccountAction,
+  type ServerCapabilityCheck,
+} from './capabilityGatedAction';
 import { accountHttp } from './clients';
 import {
   captureRealtimeDeliveryLease,
@@ -11,14 +14,20 @@ import {
   type RemoteDeleteMessageResult,
 } from './remoteMessageDeleteService';
 import { imessageHelperLive } from '@core/models/serverInfo';
+import { isRcsChatGuid } from '@utils/chat';
 
-/** Account-scoped UI entry point for the dedicated whole-message remote-delete command. */
+/**
+ * Account-scoped UI entry point for the dedicated whole-message remote-delete command: an iMessage
+ * is deleted on the Mac, an RCS message on the paired phone.
+ */
 export async function deleteMessageFromMac(
   args: RemoteDeleteMessageArgs,
   accountLease: RealtimeDeliveryLease = captureRealtimeDeliveryLease(),
 ): Promise<RemoteDeleteMessageResult | null> {
   const snapshot = { ...args };
-  return runCapabilityGatedAccountAction(accountLease, imessageHelperLive, (lease, capability) =>
+  const supported: ServerCapabilityCheck = (info) =>
+    isRcsChatGuid(snapshot.chatGuid) ? info?.rcs === true : imessageHelperLive(info);
+  return runCapabilityGatedAccountAction(accountLease, supported, (lease, capability) =>
     remoteDeleteExactIMessage(
       getDatabase(),
       accountHttp(lease),

@@ -157,7 +157,7 @@ beforeEach(() => {
     status: 'connected',
     origin: 'https://gator.example',
     password: 'test-password',
-    serverInfo: { server_version: '2.0.67' } as never,
+    serverInfo: { server_version: '2.0.68' } as never,
   });
 });
 

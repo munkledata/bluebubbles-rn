@@ -73,7 +73,7 @@ describe('useChatCapabilities', () => {
       repliesAvailable: true,
       imessageEditsAvailable: true,
       imessageUnsendsAvailable: true,
-      imessageRemoteDeleteAvailable: true,
+      remoteDeleteAvailable: true,
       imessageEffectsAvailable: true,
       imessageFormattedAvailable: true,
       imessageVoiceAvailable: true,
@@ -136,7 +136,7 @@ describe('useChatCapabilities', () => {
     const caps = await capabilitiesFor(GROUP, GROUP_HEADER);
 
     expect(caps.imessageMentionsAvailable).toBe(true);
-    expect(caps.imessageRemoteDeleteAvailable).toBe(true);
+    expect(caps.remoteDeleteAvailable).toBe(true);
     expect(caps.repliesAvailable).toBe(false);
     expect(caps.mentionParticipants).toEqual([
       { address: 'ann@example.com', label: 'Ann' },

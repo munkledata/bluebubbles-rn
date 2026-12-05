@@ -16,7 +16,7 @@ import { inspectDurableServerSession } from '@/services/boot/durableSession';
 import { connectToServer, persistServerConnection } from '@/services/connection';
 import { ServerInfo } from '@core/models';
 
-const upToDate = { server_version: '2.0.67' };
+const upToDate = { server_version: '2.0.68' };
 const SCOPED_CREDENTIAL = `bbd_device_v1_${'A'.repeat(43)}`;
 let revoked = false;
 const revocationMarker: AccountRevocationMarker = {
@@ -414,7 +414,7 @@ describe('connectToServer', () => {
 // new-account commit, whose `writing` barrier turns an interruption into a full local wipe at the
 // next launch. Only the address changes, so one atomic write is enough and always boots.
 describe('persistServerConnection for a same-account address change', () => {
-  const info = ServerInfo.parse({ server_version: '2.0.67' });
+  const info = ServerInfo.parse({ server_version: '2.0.68' });
 
   async function liveAccount(password = 'pw'): Promise<InMemoryVault> {
     const vault = new InMemoryVault();

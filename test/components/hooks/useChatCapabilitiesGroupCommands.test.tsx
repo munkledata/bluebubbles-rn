@@ -55,7 +55,7 @@ describe('useChatCapabilities: @mentions and Delete from Mac in any;+; groups', 
     let result = await capabilitiesFor(HELPER_ONLY, groupHeader());
     expect(result.imessageMentionsAvailable).toBe(false);
     expect(result.mentionParticipants).toEqual([]);
-    expect(result.imessageRemoteDeleteAvailable).toBe(false);
+    expect(result.remoteDeleteAvailable).toBe(false);
 
     result = await capabilitiesFor(EXTENDED, groupHeader());
     expect(result.imessageMentionsAvailable).toBe(true);
@@ -63,25 +63,25 @@ describe('useChatCapabilities: @mentions and Delete from Mac in any;+; groups', 
       { address: 'ann@example.com', label: 'Ann' },
       { address: 'ben@example.com', label: 'Ben' },
     ]);
-    expect(result.imessageRemoteDeleteAvailable).toBe(true);
+    expect(result.remoteDeleteAvailable).toBe(true);
   });
 
   it('offers both in an iMessage;+; group whether or not the extended commands are on', async () => {
     for (const fields of [HELPER_ONLY, EXTENDED]) {
       const result = await capabilitiesFor(fields, groupHeader({ guid: GROUP }));
       expect(result.imessageMentionsAvailable).toBe(true);
-      expect(result.imessageRemoteDeleteAvailable).toBe(true);
+      expect(result.remoteDeleteAvailable).toBe(true);
     }
   });
 
   it('still needs a connected helper and an all-iMessage member list', async () => {
     let result = await capabilitiesFor(caps(false, false), groupHeader({ guid: GROUP }));
     expect(result.imessageMentionsAvailable).toBe(false);
-    expect(result.imessageRemoteDeleteAvailable).toBe(false);
+    expect(result.remoteDeleteAvailable).toBe(false);
 
     result = await capabilitiesFor(EXTENDED, groupHeader({ handleServices: 'iMessage,SMS' }));
     expect(result.imessageMentionsAvailable).toBe(false);
     expect(result.mentionParticipants).toEqual([]);
-    expect(result.imessageRemoteDeleteAvailable).toBe(false);
+    expect(result.remoteDeleteAvailable).toBe(false);
   });
 });
