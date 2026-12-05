@@ -716,6 +716,7 @@ Accepted residuals:
 
   The contract is proposed in `~/github/BB/gator-rcs-identity-plan-2026-11-05.md` and is waiting for
   the RCS server session to confirm it.
+
 - **App: the one-time refresh** (`src/services/sync/rcsIdentityRefresh.ts`, driven from the RCS
   loop in `syncProviderMessages`).
   - It runs while the server reports a version of 2 or more that this phone has not applied, and
