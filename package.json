@@ -153,7 +153,7 @@
   "allowScripts": {
     "@firebase/util@1.15.3": false,
     "@parcel/watcher@2.6.0": false,
-    "better-sqlite3@12.11.1": true,
+    "better-sqlite3@13.2.0": true,
     "fsevents@2.3.3": false,
     "protobufjs@7.6.6": false,
     "react-native-libsodium@1.7.0": true,
