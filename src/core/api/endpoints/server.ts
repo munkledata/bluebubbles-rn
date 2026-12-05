@@ -81,7 +81,7 @@ async function typedRoute<T>(path: string, request: () => Promise<T>): Promise<T
 /** Remote restart stays local to the Mac; this client must not expose it. */
 export const SERVER_MANAGEMENT_SUPPORTED = false;
 
-const UpdateCheck = z
+export const UpdateCheck = z
   .object({
     available: z.boolean().nullish(),
     metadata: z.record(z.string(), z.unknown()).nullish(),
