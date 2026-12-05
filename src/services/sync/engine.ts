@@ -1017,6 +1017,18 @@ export async function incrementalSync(
           ...sliceChats.flatMap((c) => c.participants ?? []),
           ...slice.flatMap((m) => (m.handle ? [m.handle] : [])),
         ];
+        // Catch-up can read the copy of our own send before its live echo does. Merge it into the
+        // waiting bubble first, as the other sync paths do, or the copy is stored beside it. A
+        // bubble can only wait in a chat that already exists. The helper owns its own transaction,
+        // so it runs before, never inside, the slice transaction.
+        for (const message of slice) {
+          if (!shouldContinue()) break;
+          const ownChatGuid = message.isFromMe ? message.chats?.[0]?.guid : undefined;
+          const ownChatId = ownChatGuid ? await getChatIdByGuid(db, ownChatGuid) : null;
+          if (ownChatId != null) {
+            await reconcileOutgoingAttachmentByContent(db, message, ownChatId, commitGuard);
+          }
+        }
         await withDbTransaction(
           db,
           async (db, transactionContext) => {

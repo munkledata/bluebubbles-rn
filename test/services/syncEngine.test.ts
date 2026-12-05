@@ -4,6 +4,7 @@ import { GuidDeduper, type SyncCursor } from '@core/sync';
 import {
   listChatsForInbox,
   getSyncMarker,
+  insertOutgoingText,
   upsertChats,
   upsertContacts,
   upsertHandles,
@@ -22,7 +23,13 @@ import {
 import type { WriteDb } from '@db/types';
 import type { SyncApi } from '@/services/sync/types';
 import { createTestDb } from '../support/testDb';
-import { listChats, listMessages, setSyncMarker } from '../support/repositoryWrappers';
+import {
+  listChats,
+  listMessages,
+  markOutgoingSentNoGuid,
+  setSyncMarker,
+} from '../support/repositoryWrappers';
+import { seedChat } from '../support/chatFixtures';
 
 function msg(guid: string, rowId: number, text: string, chatGuid: string) {
   return Message.parse({
@@ -451,6 +458,43 @@ describe('fullSync — a session that ends mid-run', () => {
 });
 
 describe('incrementalSync', () => {
+  it('merges a no-guid group text bubble when catch-up sync reads its copy before the live echo', async () => {
+    const { db } = await createTestDb();
+    await setSyncMarker(db, { lastSyncedRowId: 0, lastSyncedTimestamp: 0 });
+    const chatId = await seedChat(db, 'group-chat');
+    await insertOutgoingText(db, {
+      tempGuid: 'temp-group-text',
+      chatId,
+      chatGuid: 'group-chat',
+      text: 'hello group',
+      now: 5_000,
+    });
+    // The Mac's AppleScript reply has no guid, so the bubble keeps its temp identity.
+    await markOutgoingSentNoGuid(db, 'temp-group-text');
+    const copy = Message.parse({
+      guid: 'real-group-text',
+      text: 'hello group',
+      isFromMe: true,
+      originalROWID: 7,
+      dateCreated: 5_200,
+      chats: [{ guid: 'group-chat', participants: [{ address: 'alice@me.com' }] }],
+    });
+    const api: SyncApi = {
+      serverVersion: async () => '1.9.0',
+      fetchChats: async () => [],
+      fetchChatMessages: async () => [],
+      fetchDeletedAfter: async () => [],
+      fetchMessagesAfter: async (cursor) =>
+        cursor.mode === 'rowid' && cursor.after === 0 ? [copy] : [],
+    };
+
+    await incrementalSync(db, api, { serverVersion: '1.9.0' });
+
+    const stored = (await listMessages(db, chatId)) as Array<{ guid: string; sendState: string }>;
+    expect(stored.map((message) => message.guid)).toEqual(['real-group-text']);
+    expect(stored[0]!.sendState).toBe('sent');
+  });
+
   it('links committed page handles to device contacts without nesting the page transaction', async () => {
     const { db, raw } = await createTestDb();
     await setSyncMarker(db, { lastSyncedRowId: 0, lastSyncedTimestamp: 0 });
