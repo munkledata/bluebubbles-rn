@@ -27,6 +27,7 @@ import {
 import { handleSendFailure, reconcileSendOutcome } from './sendOutcome';
 import { generateTempGuid } from './sendService';
 import { pinSendTransport } from './sendTransport';
+import { imessageHelperLive } from '@core/models/serverInfo';
 
 export interface SendFormattedArgs {
   chatGuid: string;
@@ -120,7 +121,7 @@ export async function sendIMessageFormatted(
       { requireServerInfo: true },
     );
     const capabilityGuard = sendCapabilityCommitGuard(transport.admissionGuard, capabilitySource);
-    if (capability.serverInfo?.supports_imessage_formatted_messages !== true) {
+    if (!imessageHelperLive(capability.serverInfo)) {
       return { status: 'rejected' };
     }
 

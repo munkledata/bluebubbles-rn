@@ -200,8 +200,7 @@ const RCS_SERVER_INFO = ServerInfo.parse({
   supports_rcs_epoch_qualified_ids: true,
   rcs_provider_epoch: RCS_PROVIDER_EPOCH,
   supports_message_part_topology: true,
-  supports_send_contact: true,
-  supports_imessage_location: true,
+  capabilities: { imessage: { helper: false, files: true, extended: false } },
 });
 
 interface Deferred<T> {
@@ -296,7 +295,7 @@ describe('UI send account lease', () => {
       kind: 'session',
       origin: 'https://capability.test',
       revision: 1,
-      serverInfo: { supports_imessage_location: false },
+      serverInfo: { capabilities: { imessage: { helper: false, files: false, extended: false } } },
       isCurrent: () => true,
       publish: () => true,
     });
@@ -383,7 +382,7 @@ describe('UI send account lease', () => {
       kind: 'session',
       origin: 'https://capability.test',
       revision: 1,
-      serverInfo: { supports_imessage_location: true },
+      serverInfo: { capabilities: { imessage: { helper: false, files: true, extended: false } } },
       isCurrent: () => capabilityCurrent,
       publish: () => true,
     });
@@ -418,7 +417,7 @@ describe('UI send account lease', () => {
       kind: 'session',
       origin: 'https://capability.test',
       revision: 1,
-      serverInfo: { supports_imessage_location: true },
+      serverInfo: { capabilities: { imessage: { helper: false, files: true, extended: false } } },
       isCurrent: () => capabilityCurrent,
       publish: () => true,
     });
@@ -1258,8 +1257,7 @@ describe('UI send account lease', () => {
       revision: 1,
       serverInfo: {
         ...RCS_SERVER_INFO,
-        supports_imessage_edit: true,
-        supports_imessage_unsend: true,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       },
       isCurrent: () => true,
       publish: () => true,
@@ -1321,13 +1319,13 @@ describe('UI send account lease', () => {
   it.each([
     [
       'one-to-one switches only',
-      { supports_imessage_edit: true, supports_imessage_unsend: true },
+      { capabilities: { imessage: { helper: true, files: false, extended: false } } },
       false,
       true,
     ],
     [
       'group switches only',
-      { supports_imessage_group_edit: true, supports_imessage_group_unsend: true },
+      { capabilities: { imessage: { helper: false, files: false, extended: true } } },
       true,
       false,
     ],
@@ -1368,8 +1366,18 @@ describe('UI send account lease', () => {
   );
 
   it.each([
-    ['the one-to-one switch only', { supports_imessage_effects: true }, false, true],
-    ['the group switch only', { supports_imessage_group_effects: true }, true, false],
+    [
+      'the one-to-one switch only',
+      { capabilities: { imessage: { helper: true, files: false, extended: false } } },
+      false,
+      true,
+    ],
+    [
+      'the group switch only',
+      { capabilities: { imessage: { helper: false, files: false, extended: true } } },
+      true,
+      false,
+    ],
   ])(
     'FP-006: with %s, a group effect is sent %s and a one-to-one effect %s',
     async (_label, flags, groupSent, directSent) => {
@@ -1400,8 +1408,16 @@ describe('UI send account lease', () => {
   );
 
   it.each([
-    ['the subject switch on', { supports_imessage_subject: true }, true],
-    ['the subject switch off', { supports_imessage_formatted_messages: true }, false],
+    [
+      'the subject switch on',
+      { capabilities: { imessage: { helper: false, files: false, extended: true } } },
+      true,
+    ],
+    [
+      'the subject switch off',
+      { capabilities: { imessage: { helper: true, files: false, extended: false } } },
+      false,
+    ],
   ])('FP-006: with %s, a subject send is delegated=%s', async (_label, flags, sent) => {
     const { sendIMessageSubject } = jest.requireMock('@/services/send/sendSubjectService') as {
       sendIMessageSubject: jest.Mock;

@@ -894,7 +894,7 @@ describe('ChatSettingsScreen reduced motion', () => {
 });
 
 describe('ChatSettingsScreen Apple group name removal', () => {
-  function configureGroup(flags: Record<string, boolean>): void {
+  function configureGroup(extended: boolean): void {
     mockGuid = GROUP_CHAT_GUID;
     mockChatStyle = 43;
     mockParticipantCount = 2;
@@ -903,14 +903,13 @@ describe('ChatSettingsScreen Apple group name removal', () => {
       serverInfo: {
         version: 'test',
         private_api: false,
-        supports_imessage_group_rename: true,
-        ...flags,
+        capabilities: { imessage: { helper: true, files: false, extended } },
       } as any,
     });
   }
 
-  it('hides Remove Name without its own switch', async () => {
-    configureGroup({});
+  it('hides Remove Name without the extended commands', async () => {
+    configureGroup(false);
     await renderWithTheme(<ChatSettingsScreen />);
 
     expect(screen.getByRole('button', { name: 'Rename in Apple Messages' })).toBeTruthy();
@@ -918,7 +917,7 @@ describe('ChatSettingsScreen Apple group name removal', () => {
   });
 
   it('hides Remove Name while the group has no Apple name', async () => {
-    configureGroup({ supports_imessage_group_name_clear: true });
+    configureGroup(true);
     mockDisplayNameOverride = '';
     await renderWithTheme(<ChatSettingsScreen />);
 
@@ -926,7 +925,7 @@ describe('ChatSettingsScreen Apple group name removal', () => {
   });
 
   it('asks first, then sends one exact removal and nothing on Cancel', async () => {
-    configureGroup({ supports_imessage_group_name_clear: true });
+    configureGroup(true);
     await renderWithTheme(<ChatSettingsScreen />);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Remove Name' }));
@@ -954,7 +953,7 @@ describe('ChatSettingsScreen Apple group name removal', () => {
     [{ status: 'rejected', tempGuid: 'temp-reject2' }, 'Group Name Not Removed'],
     [{ status: 'outcome-unknown', tempGuid: 'temp-unknown2' }, 'Name Removal Not Confirmed'],
   ])('reports %j and never removes it again automatically', async (result, title) => {
-    configureGroup({ supports_imessage_group_name_clear: true });
+    configureGroup(true);
     mockClearAppleGroupName.mockResolvedValue(result);
     await renderWithTheme(<ChatSettingsScreen />);
 
@@ -976,7 +975,7 @@ describe('ChatSettingsScreen Apple group rename', () => {
       serverInfo: {
         version: 'test',
         private_api: false,
-        supports_imessage_group_rename: true,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       } as any,
     });
   }
@@ -993,8 +992,7 @@ describe('ChatSettingsScreen Apple group rename', () => {
       serverInfo: {
         version: 'test',
         private_api: false,
-        supports_imessage_group_rename: true,
-        supports_imessage_group_reactions: open,
+        capabilities: { imessage: { helper: true, files: false, extended: open } },
       } as any,
     });
     await renderWithTheme(<ChatSettingsScreen />);
@@ -1105,7 +1103,7 @@ describe('ChatSettingsScreen Apple group rename', () => {
       serverInfo: {
         version: 'test',
         private_api: false,
-        supports_imessage_group_rename: true,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       } as any,
     });
     mockHandleServices = 'iMessage,SMS';
@@ -1125,7 +1123,7 @@ describe('ChatSettingsScreen Apple group photo', () => {
       serverInfo: {
         version: 'test',
         private_api: false,
-        supports_imessage_group_photo: true,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       } as any,
     });
   }
@@ -1255,7 +1253,7 @@ describe('ChatSettingsScreen Apple group participant add', () => {
       serverInfo: {
         version: 'test',
         private_api: false,
-        supports_imessage_group_participant_add: true,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       } as any,
     });
   }
@@ -1329,8 +1327,7 @@ describe('ChatSettingsScreen Apple group participant removal', () => {
       serverInfo: {
         version: 'test',
         private_api: false,
-        supports_imessage_group_participant_remove: true,
-        supports_imessage_group_participant_add: includeAdd,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       } as any,
     });
   }
@@ -1453,9 +1450,7 @@ describe('ChatSettingsScreen Apple group leave', () => {
       serverInfo: {
         version: 'test',
         private_api: false,
-        supports_imessage_group_leave: true,
-        supports_imessage_group_participant_add: includeOtherMembershipActions,
-        supports_imessage_group_participant_remove: includeOtherMembershipActions,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       } as any,
     });
   }

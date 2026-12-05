@@ -93,6 +93,7 @@ import {
   withMeasuredSize,
   type SendIssueReporter,
 } from './sendShared';
+import { imessageFilesLive, imessageHelperLive } from '@core/models/serverInfo';
 
 /** UI handoff fired only after the optimistic row and outgoing queue row are durable. */
 export type SendQueuedObserver = (tempGuid: string) => void;
@@ -565,10 +566,7 @@ export async function acquireAndSendCurrentLocation(
   }
   const capability = captureSessionRcsCapabilityLease();
   if (isRcsChatGuid(chatGuid)) return { status: 'unavailable' };
-  if (
-    capability?.isCurrent() !== true ||
-    capability.serverInfo?.supports_imessage_location !== true
-  ) {
+  if (capability?.isCurrent() !== true || !imessageFilesLive(capability.serverInfo)) {
     return { status: 'unavailable' };
   }
 
@@ -667,7 +665,7 @@ export function react(
       if (
         !isRcsChatGuid(snapshot.chatGuid) &&
         !restoredTapback &&
-        capability?.serverInfo?.supports_imessage_reactions !== true
+        !imessageHelperLive(capability?.serverInfo)
       ) {
         throw new SendCapabilityUnavailableError();
       }
@@ -707,11 +705,11 @@ export function react(
         () =>
           accountLease.isCurrent() &&
           capability?.isCurrent() === true &&
-          capability?.serverInfo?.supports_imessage_reactions === true,
+          imessageHelperLive(capability?.serverInfo),
         () =>
           accountLease.isCurrent() &&
           capability?.isCurrent() === true &&
-          capability?.serverInfo?.supports_imessage_reaction_temp_guid === true,
+          imessageHelperLive(capability?.serverInfo),
       );
     },
     { logicalSendChat: snapshot.chatGuid },
@@ -756,8 +754,7 @@ export function reply(
         isRcsChatGuid(snapshot.chatGuid) ||
         !capability?.isCurrent() ||
         (!restoredReply &&
-          (snapshot.replyToPartIndex !== 0 ||
-            capability.serverInfo?.supports_imessage_replies !== true))
+          (snapshot.replyToPartIndex !== 0 || !imessageHelperLive(capability.serverInfo)))
       ) {
         throw new SendCapabilityUnavailableError();
       }
@@ -801,7 +798,7 @@ export function sendEffect(
       if (
         !capability ||
         isRcsChatGuid(snapshot.chatGuid) ||
-        !messageChangeSupported(capability.serverInfo, snapshot.chatGuid, 'effect') ||
+        !messageChangeSupported(capability.serverInfo, snapshot.chatGuid) ||
         !capability.isCurrent()
       ) {
         throw new SendCapabilityUnavailableError();
@@ -840,7 +837,7 @@ export function sendMention(
             ? /^(?:iMessage|any);\+;.+$/u
             : /^iMessage;\+;.+$/u
         ).test(snapshot.chatGuid) ||
-        capability.serverInfo?.supports_imessage_mentions !== true ||
+        !imessageHelperLive(capability.serverInfo) ||
         !capability.isCurrent()
       ) {
         throw new SendCapabilityUnavailableError();
@@ -910,7 +907,7 @@ export function sendFormatted(
       if (
         !capability ||
         !/^(?:iMessage|any);-;.+$/u.test(snapshot.chatGuid) ||
-        capability.serverInfo?.supports_imessage_formatted_messages !== true ||
+        !imessageHelperLive(capability.serverInfo) ||
         !capability.isCurrent()
       ) {
         throw new SendCapabilityUnavailableError();
@@ -929,33 +926,16 @@ export function sendFormatted(
   );
 }
 /**
- * Whether the server will take this edit, unsend or effect right now: the reviewed one-to-one
- * command, or (FP-006) the restored group command while its own group switch is on. A group never
- * borrows the one-to-one switch, and a one-to-one chat never borrows a group switch.
+ * Whether the server will take this edit, unsend or effect right now: the one-to-one command while
+ * the helper is connected, or the group command while the extended commands are on.
  */
 function messageChangeSupported(
   info: Parameters<typeof canUseRestoredIMessageGroupFeature>[0],
   chatGuid: string,
-  change: 'edit' | 'unsend' | 'effect',
 ): boolean {
-  if (restoredChatKind(chatGuid) === 'group') {
-    return canUseRestoredIMessageGroupFeature(
-      info,
-      chatGuid,
-      change === 'edit'
-        ? 'supports_imessage_group_edit'
-        : change === 'unsend'
-          ? 'supports_imessage_group_unsend'
-          : 'supports_imessage_group_effects',
-    );
-  }
-  const direct =
-    change === 'edit'
-      ? info?.supports_imessage_edit
-      : change === 'unsend'
-        ? info?.supports_imessage_unsend
-        : info?.supports_imessage_effects;
-  return direct === true;
+  return restoredChatKind(chatGuid) === 'group'
+    ? canUseRestoredIMessageGroupFeature(info, chatGuid)
+    : imessageHelperLive(info);
 }
 /** UI-facing edit of a sent message's text (optimistic + revert on failure). */
 export function editText(
@@ -973,7 +953,7 @@ export function editText(
       isRcsChatGuid(args.chatGuid) ||
       args.partIndex !== 0 ||
       !capability ||
-      !messageChangeSupported(capability.serverInfo, args.chatGuid, 'edit') ||
+      !messageChangeSupported(capability.serverInfo, args.chatGuid) ||
       !capability.isCurrent()
     ) {
       throw new SendCapabilityUnavailableError();
@@ -983,7 +963,7 @@ export function editText(
       () =>
         accountLease.isCurrent() &&
         capability.isCurrent() &&
-        messageChangeSupported(capability.serverInfo, args.chatGuid, 'edit'),
+        messageChangeSupported(capability.serverInfo, args.chatGuid),
     );
     return sendEdit(
       getDatabase(),
@@ -1006,7 +986,7 @@ export function unsend(
       isRcsChatGuid(args.chatGuid) ||
       args.partIndex !== 0 ||
       !capability ||
-      !messageChangeSupported(capability.serverInfo, args.chatGuid, 'unsend') ||
+      !messageChangeSupported(capability.serverInfo, args.chatGuid) ||
       !capability.isCurrent()
     ) {
       throw new SendCapabilityUnavailableError();
@@ -1016,7 +996,7 @@ export function unsend(
       () =>
         accountLease.isCurrent() &&
         capability.isCurrent() &&
-        messageChangeSupported(capability.serverInfo, args.chatGuid, 'unsend'),
+        messageChangeSupported(capability.serverInfo, args.chatGuid),
     );
     return sendUnsend(
       getDatabase(),
@@ -1038,7 +1018,7 @@ export function checkUnsend(
     if (
       isRcsChatGuid(args.chatGuid) ||
       !capability ||
-      !messageChangeSupported(capability.serverInfo, args.chatGuid, 'unsend') ||
+      !messageChangeSupported(capability.serverInfo, args.chatGuid) ||
       !capability.isCurrent()
     ) {
       throw new SendCapabilityUnavailableError();
@@ -1048,7 +1028,7 @@ export function checkUnsend(
       () =>
         accountLease.isCurrent() &&
         capability.isCurrent() &&
-        messageChangeSupported(capability.serverInfo, args.chatGuid, 'unsend'),
+        messageChangeSupported(capability.serverInfo, args.chatGuid),
     );
     return checkUnconfirmedUnsend(
       getDatabase(),

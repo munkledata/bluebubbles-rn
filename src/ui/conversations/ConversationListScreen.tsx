@@ -41,6 +41,7 @@ import { InboxFolderChips } from './InboxFolderChips';
 import { PinnedGrid } from './PinnedGrid';
 import { SearchResultsView } from './SearchResultsView';
 import { textInputAccentProps } from '@ui/theme/controlColors';
+import { imessageHelperLive } from '@core/models/serverInfo';
 
 /** How long a corrective scroll-to-top stays armed after a message lands. Long enough to outlast
  * FlashList's deferred offset correction and any late row measurement, short enough that the list
@@ -105,9 +106,7 @@ export function ConversationListScreen({
   const inboxFilters = fixtureMode ? DEFAULT_INBOX_FILTERS : configuredInboxFilters;
   const setInboxFilters = useFeatureSettingsStore((s) => s.setInboxFilters);
   const newChatAvailable = useSessionStore(
-    (s) =>
-      currentRcsProviderEpoch(s.serverInfo) !== null ||
-      s.serverInfo?.supports_imessage_new_chat === true,
+    (s) => currentRcsProviderEpoch(s.serverInfo) !== null || imessageHelperLive(s.serverInfo),
   );
   const effectiveInboxFilters = useMemo<InboxFilters>(
     () => (filterUnknown ? { ...inboxFilters, sender: 'known' } : inboxFilters),

@@ -53,7 +53,7 @@ export interface SendEditArgs {
   chatGuid: string;
   /** The narrow command accepts only exact text part zero. */
   partIndex?: 0;
-  /** FP-006: the caller proved `supports_imessage_group_edit` for this exact group guid. */
+  /** FP-006: the caller proved the extended iMessage commands for this exact group guid. */
   restoredGroup?: boolean;
 }
 
@@ -71,7 +71,7 @@ export interface SendUnsendArgs {
   chatGuid: string;
   /** The narrow command accepts only exact text part zero. */
   partIndex?: 0;
-  /** FP-006: the caller proved `supports_imessage_group_unsend` for this exact group guid. */
+  /** FP-006: the caller proved the extended iMessage commands for this exact group guid. */
   restoredGroup?: boolean;
 }
 

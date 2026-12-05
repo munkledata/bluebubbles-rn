@@ -97,9 +97,12 @@ describe('AccountScreen — narrow read-only status', () => {
     expect(accountStatus).not.toHaveBeenCalled();
   });
 
-  it('shows the signed-in identity and aliases without an edit action', async () => {
+  it('shows the signed-in identity and aliases', async () => {
     useSessionStore.setState({
-      serverInfo: { version: '2.0.15', supports_imessage_account_status: true },
+      serverInfo: {
+        version: '2.0.15',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      },
     });
     accountStatus
       .mockResolvedValueOnce(account)
@@ -108,8 +111,6 @@ describe('AccountScreen — narrow read-only status', () => {
 
     expect(await screen.findByText('account-a@example.test')).toBeTruthy();
     expect(screen.getByText('Enabled aliases: alias-a@example.test')).toBeTruthy();
-    expect(screen.getByText(/Changing the send-from alias is not available/i)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /change alias/i })).toBeNull();
     expect(accountStatus).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('button', { name: 'Refresh iMessage account' }));
     expect(await screen.findByText('Account A refreshed')).toBeTruthy();
@@ -118,7 +119,10 @@ describe('AccountScreen — narrow read-only status', () => {
 
   it('hides identity immediately when the owning account is retired', async () => {
     useSessionStore.setState({
-      serverInfo: { version: '2.0.15', supports_imessage_account_status: true },
+      serverInfo: {
+        version: '2.0.15',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      },
     });
     accountStatus.mockResolvedValue(account);
     await renderScreen();
@@ -136,8 +140,7 @@ describe('AccountScreen — narrow read-only status', () => {
     useSessionStore.setState({
       serverInfo: {
         version: '2.0.15',
-        supports_imessage_account_status: true,
-        supports_imessage_alias_change: true,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       },
     });
     accountStatus
@@ -177,8 +180,7 @@ describe('AccountScreen — narrow read-only status', () => {
     useSessionStore.setState({
       serverInfo: {
         version: '2.0.15',
-        supports_imessage_account_status: true,
-        supports_imessage_alias_change: true,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       },
     });
     accountStatus.mockResolvedValue({

@@ -15,6 +15,7 @@ import {
   captureRealtimeDeliveryLease,
   type RealtimeDeliveryLease,
 } from './realtime/deliveryCoordinator';
+import { imessageHelperLive } from '@core/models/serverInfo';
 
 // Keep Expo's native file module out of the evaluation-safe services barrel until this exact
 // foreground operation reaches its already-pinned upload boundary.
@@ -49,7 +50,7 @@ export async function prepareAppleGroupPhotoSet(
   try {
     owner = await runCapabilityGatedAccountAction(
       accountLease,
-      'supports_imessage_group_photo',
+      imessageHelperLive,
       async (lease, capability) => {
         preparedHolder.value = await prepareExactIMessageGroupPhotoSet(
           getDatabase(),
@@ -101,16 +102,13 @@ export async function removeAppleGroupPhoto(
   accountLease: RealtimeDeliveryLease = captureRealtimeDeliveryLease(),
 ): Promise<AppleGroupPhotoResult | null> {
   const snapshot = { ...args };
-  return runCapabilityGatedAccountAction(
-    accountLease,
-    'supports_imessage_group_photo',
-    (lease, capability) =>
-      removeExactIMessageGroupPhoto(
-        getDatabase(),
-        accountHttp(lease),
-        snapshot,
-        () => lease.isCurrent(),
-        capability,
-      ),
+  return runCapabilityGatedAccountAction(accountLease, imessageHelperLive, (lease, capability) =>
+    removeExactIMessageGroupPhoto(
+      getDatabase(),
+      accountHttp(lease),
+      snapshot,
+      () => lease.isCurrent(),
+      capability,
+    ),
   );
 }

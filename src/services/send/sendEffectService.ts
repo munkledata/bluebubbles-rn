@@ -21,6 +21,7 @@ import {
 import { handleSendFailure, reconcileSendOutcome } from './sendOutcome';
 import { generateTempGuid } from './sendService';
 import { pinSendTransport } from './sendTransport';
+import { imessageHelperLive } from '@core/models/serverInfo';
 
 const EFFECT_TEXT_MAX_BYTES = 65_536;
 const EFFECT_ID_MAX_BYTES = 1_024;
@@ -99,11 +100,11 @@ function isExactEffectChat(
   return header.participantCount === 1 && isProvenOneToOneIMessageChat(header);
 }
 
-/** A group effect needs the group switch; a one-to-one effect needs the reviewed switch. */
+/** A group effect needs the extended commands; a one-to-one effect needs the helper. */
 function effectSwitchOn(info: ServerInfo | null | undefined, chatGuid: string): boolean {
   return restoredChatKind(chatGuid) === 'group'
-    ? canUseRestoredIMessageGroupFeature(info, chatGuid, 'supports_imessage_group_effects')
-    : info?.supports_imessage_effects === true;
+    ? canUseRestoredIMessageGroupFeature(info, chatGuid)
+    : imessageHelperLive(info);
 }
 
 function isDefiniteEffectFailure(error: unknown): boolean {

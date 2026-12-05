@@ -32,18 +32,17 @@ function seedChatAndMessage(raw: Database.Database, chatGuid: string, style: 43 
     .run(MESSAGE_GUID, Number(chat.lastInsertRowid));
 }
 
-function capability(enabled = true, restoredFlags: Record<string, boolean> = {}) {
+function capability(enabled = true, extended = false) {
   return fixedRcsCapabilitySource(
     ServerInfo.parse({
       version: 'test',
-      supports_imessage_remote_delete: enabled,
-      ...restoredFlags,
+      capabilities: { imessage: { helper: enabled, files: false, extended } },
     }),
   );
 }
 
-/** Any one restored switch being on proves bbd's FP-006 gate is open. */
-const GATE_OPEN = { supports_imessage_group_reactions: true };
+/** The extended commands also govern any;+; groups. */
+const GATE_OPEN = true;
 
 function fakeHttp(impl: (path: string, options: RequestOptions) => Promise<unknown>): {
   http: HttpClient;

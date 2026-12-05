@@ -18,7 +18,7 @@ export async function startAppleFaceTimeCall(
   const snapshot = { address: args.address, video: args.video } as const;
   return runCapabilityGatedAccountAction(
     accountLease,
-    'supports_facetime_call_start',
+    (info) => info?.supports_facetime_call_start === true,
     (lease, capability) =>
       startExactFaceTimeCall(accountHttp(lease), snapshot, () => lease.isCurrent(), capability),
   );

@@ -1148,7 +1148,10 @@ describe('SettingsScreen — account-owned server display', () => {
   it('shows the restored iMessage features as On when the server routes them', async () => {
     useSessionStore.setState({
       ...PRIVATE_SERVER_SESSION,
-      serverInfo: { ...PRIVATE_SERVER_SESSION.serverInfo, supports_imessage_group_edit: true },
+      serverInfo: {
+        ...PRIVATE_SERVER_SESSION.serverInfo,
+        capabilities: { imessage: { helper: false, files: false, extended: true } },
+      },
     });
     await renderWithTheme(<SettingsScreen />);
     expect(screen.getByText('Restored iMessage features')).toBeTruthy();
@@ -1207,7 +1210,7 @@ describe('SettingsScreen — account-owned server display', () => {
       serverInfo: {
         ...PRIVATE_SERVER_SESSION.serverInfo,
         supports_icloud_account: false,
-        supports_imessage_account_status: true,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       },
     });
 

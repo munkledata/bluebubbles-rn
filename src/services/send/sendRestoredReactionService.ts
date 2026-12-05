@@ -97,9 +97,7 @@ export async function sendRestoredIMessageReactionMessage(
       reaction: args.reaction,
       ...(emoji ? { emoji: args.emoji } : {}),
       partIndex: finalTarget.partIndex,
-      ...(currentServerInfo()?.supports_imessage_reaction_temp_guid === true
-        ? { tempGuid: generateTempGuid() }
-        : {}),
+      tempGuid: generateTempGuid(),
     },
     { restoredTapback: true },
   );

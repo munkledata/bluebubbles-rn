@@ -11,22 +11,7 @@ const RCS_PROVIDER_EPOCH = `gpe1_${'A'.repeat(43)}`;
 const RCS_GUID = `RCS;-;g1.${RCS_PROVIDER_EPOCH}.dGhyZWFkLTE`;
 
 const EVERY_IMESSAGE_FLAG = {
-  supports_imessage_attachment_upload: true,
-  supports_imessage_attachment_caption_upload: true,
-  supports_imessage_pdf_attachment_upload: true,
-  supports_imessage_reactions: true,
-  supports_imessage_replies: true,
-  supports_imessage_edit: true,
-  supports_imessage_unsend: true,
-  supports_imessage_remote_delete: true,
-  supports_imessage_effects: true,
-  supports_imessage_mentions: true,
-  supports_imessage_formatted_messages: true,
-  supports_imessage_typing: true,
-  supports_imessage_voice_upload: true,
-  supports_imessage_scheduled_attachment: true,
-  supports_send_contact: true,
-  supports_imessage_location: true,
+  capabilities: { imessage: { helper: true, files: true, extended: false } },
 };
 
 function serverInfo(fields: Record<string, unknown>): void {
@@ -114,13 +99,26 @@ describe('useChatCapabilities', () => {
     expect(caps.currentLocationAvailable).toBe(false);
   });
 
-  it('turns each feature off when the server stops advertising it', async () => {
-    serverInfo({ ...EVERY_IMESSAGE_FLAG, supports_imessage_replies: false });
+  it('turns the helper features off when the helper disconnects', async () => {
+    serverInfo({ capabilities: { imessage: { helper: false, files: false, extended: false } } });
 
     const caps = await capabilitiesFor(ONE_TO_ONE, header());
 
     expect(caps.imessageRepliesAvailable).toBe(false);
-    expect(caps.imessageEditsAvailable).toBe(true);
+    expect(caps.imessageEditsAvailable).toBe(false);
+    expect(caps.typingFeaturesAvailable).toBe(false);
+  });
+
+  it('keeps helper features but drops file sends while file staging is unusable', async () => {
+    serverInfo({ capabilities: { imessage: { helper: true, files: false, extended: false } } });
+
+    const caps = await capabilitiesFor(ONE_TO_ONE, header());
+
+    expect(caps.imessageRepliesAvailable).toBe(true);
+    expect(caps.imessageAttachmentFeaturesAvailable).toBe(false);
+    expect(caps.imessageVoiceAvailable).toBe(false);
+    expect(caps.contactCardAvailable).toBe(false);
+    expect(caps.currentLocationAvailable).toBe(false);
   });
 
   it('offers effects only when the one-to-one chat has exactly one other participant', async () => {
@@ -163,7 +161,7 @@ describe('useChatCapabilities', () => {
   });
 
   it('offers New Message (and so Forward) in any chat while RCS or iMessage new chat is available', async () => {
-    serverInfo({ supports_imessage_new_chat: true });
+    serverInfo({ capabilities: { imessage: { helper: true, files: false, extended: false } } });
     expect((await capabilitiesFor(GROUP, GROUP_HEADER)).newChatAvailable).toBe(true);
     const { result } = await renderHook(() =>
       useChatCapabilities(ONE_TO_ONE, header(), resolveChatService(ONE_TO_ONE, 'iMessage')),
@@ -180,7 +178,7 @@ describe('useChatCapabilities', () => {
     expect(result.current.newChatAvailable).toBe(true);
 
     await act(async () => {
-      serverInfo({ supports_imessage_new_chat: false });
+      serverInfo({ capabilities: { imessage: { helper: false, files: false, extended: false } } });
     });
     expect(result.current.newChatAvailable).toBe(false);
 

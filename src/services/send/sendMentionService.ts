@@ -31,6 +31,7 @@ import {
 import { handleSendFailure, reconcileSendOutcome } from './sendOutcome';
 import { generateTempGuid } from './sendService';
 import { pinSendTransport } from './sendTransport';
+import { imessageHelperLive } from '@core/models/serverInfo';
 
 export interface SendMentionArgs {
   chatGuid: string;
@@ -156,7 +157,7 @@ export async function sendIMessageMention(
       { requireServerInfo: true },
     );
     const capabilityGuard = sendCapabilityCommitGuard(transport.admissionGuard, capabilitySource);
-    if (capability.serverInfo?.supports_imessage_mentions !== true) {
+    if (!imessageHelperLive(capability.serverInfo)) {
       return { status: 'rejected' };
     }
     // bbd also accepts an `any;+;` group while its FP-006 gate is open. The capability key covers

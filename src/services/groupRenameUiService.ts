@@ -18,6 +18,7 @@ import {
   captureRealtimeDeliveryLease,
   type RealtimeDeliveryLease,
 } from './realtime/deliveryCoordinator';
+import { imessageExtendedLive, imessageHelperLive } from '@core/models/serverInfo';
 
 /** Account-scoped UI entry point; a retired account/capability quietly owns its late result. */
 export async function renameAppleGroup(
@@ -25,17 +26,14 @@ export async function renameAppleGroup(
   accountLease: RealtimeDeliveryLease = captureRealtimeDeliveryLease(),
 ): Promise<RenameAppleGroupResult | null> {
   const snapshot = { ...args };
-  return runCapabilityGatedAccountAction(
-    accountLease,
-    'supports_imessage_group_rename',
-    (lease, capability) =>
-      renameExactIMessageGroup(
-        getDatabase(),
-        accountHttp(lease),
-        snapshot,
-        () => lease.isCurrent(),
-        capability,
-      ),
+  return runCapabilityGatedAccountAction(accountLease, imessageHelperLive, (lease, capability) =>
+    renameExactIMessageGroup(
+      getDatabase(),
+      accountHttp(lease),
+      snapshot,
+      () => lease.isCurrent(),
+      capability,
+    ),
   );
 }
 
@@ -45,17 +43,14 @@ export async function clearAppleGroupName(
   accountLease: RealtimeDeliveryLease = captureRealtimeDeliveryLease(),
 ): Promise<ClearAppleGroupNameResult | null> {
   const snapshot = { ...args };
-  return runCapabilityGatedAccountAction(
-    accountLease,
-    'supports_imessage_group_name_clear',
-    (lease, capability) =>
-      clearExactIMessageGroupName(
-        getDatabase(),
-        accountHttp(lease),
-        snapshot,
-        () => lease.isCurrent(),
-        capability,
-      ),
+  return runCapabilityGatedAccountAction(accountLease, imessageExtendedLive, (lease, capability) =>
+    clearExactIMessageGroupName(
+      getDatabase(),
+      accountHttp(lease),
+      snapshot,
+      () => lease.isCurrent(),
+      capability,
+    ),
   );
 }
 
@@ -65,10 +60,7 @@ export async function createAppleGroup(
   accountLease: RealtimeDeliveryLease = captureRealtimeDeliveryLease(),
 ): Promise<CreateAppleGroupResult | null> {
   const snapshot = { ...args, addresses: [...args.addresses] };
-  return runCapabilityGatedAccountAction(
-    accountLease,
-    'supports_imessage_group_create',
-    (lease, capability) =>
-      createExactIMessageGroup(accountHttp(lease), snapshot, () => lease.isCurrent(), capability),
+  return runCapabilityGatedAccountAction(accountLease, imessageExtendedLive, (lease, capability) =>
+    createExactIMessageGroup(accountHttp(lease), snapshot, () => lease.isCurrent(), capability),
   );
 }

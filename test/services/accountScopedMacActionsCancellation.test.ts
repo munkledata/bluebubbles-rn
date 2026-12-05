@@ -19,15 +19,9 @@ jest.mock('@db/database', () => ({ getDatabase: () => ({ __db: true }) }));
 jest.mock('@/services/send/rcsAttemptCapability', () => ({
   captureSessionRcsCapabilityLease: () => ({
     serverInfo: {
-      supports_imessage_group_rename: true,
-      supports_imessage_group_name_clear: true,
-      supports_imessage_group_participant_add: true,
-      supports_imessage_group_participant_remove: true,
-      supports_imessage_group_leave: true,
-      supports_imessage_remote_delete: true,
       supports_facetime_call_start: true,
       supports_facetime_link_creation: true,
-      supports_imessage_group_photo: true,
+      capabilities: { imessage: { helper: true, files: false, extended: true } },
     },
     isCurrent: () => true,
   }),

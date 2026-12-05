@@ -33,7 +33,10 @@ function seedOneToOne(raw: Database.Database): void {
 
 function capability(enabled = true) {
   return fixedRcsCapabilitySource(
-    ServerInfo.parse({ version: 'test', supports_imessage_formatted_messages: enabled }),
+    ServerInfo.parse({
+      version: 'test',
+      capabilities: { imessage: { helper: enabled, files: false, extended: false } },
+    }),
   );
 }
 
@@ -63,11 +66,11 @@ describe('sendIMessageFormatted', () => {
   it('treats formatted-message support as a live send-capability revision', () => {
     const disabled = ServerInfo.parse({
       version: 'test',
-      supports_imessage_formatted_messages: false,
+      capabilities: { imessage: { helper: false, files: false, extended: false } },
     });
     const enabled = ServerInfo.parse({
       version: 'test',
-      supports_imessage_formatted_messages: true,
+      capabilities: { imessage: { helper: true, files: false, extended: false } },
     });
     expect(serverSendCapabilityKey(enabled)).not.toBe(serverSendCapabilityKey(disabled));
   });

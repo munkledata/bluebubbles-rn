@@ -204,7 +204,7 @@ export function isIMessageReadStateGuid(guid: string): boolean {
 /**
  * POST /api/v1/chat/{guid}/read — propagate one supported RCS/iMessage read marker. An iMessage
  * group is accepted here only by shape; callers send one only while the server's FP-006
- * `supports_imessage_group_read_state` switch is on, and the server proves the exact group again.
+ * extended iMessage commands are on, and the server proves the exact group again.
  */
 export function markChatRead(http: HttpClient, guid: string): Promise<unknown> {
   if (

@@ -1,6 +1,5 @@
 import { z } from 'zod/v4';
 import { currentRcsProviderEpoch, isRcsProviderEpoch } from '../rcs/providerIdentity';
-import { IMESSAGE_RESTORED_FEATURES } from './imessageRestoredFeatures';
 
 /** Hard client ceiling even if a malformed server advertises a larger caption allowance. */
 export const MAX_SEND_ATTACHMENT_TEXT_BYTES = 65_536;
@@ -33,6 +32,17 @@ export function isSupportedImessageGroupPhotoType(mimeType: string, name: string
     (mimeType === 'image/png' && /\.png$/i.test(name))
   );
 }
+
+const ServerCapabilities = z.object({
+  imessage: z.object({
+    /** The Mac's Messages helper is connected right now. */
+    helper: z.boolean(),
+    /** `helper`, and the server can stage files (attachment, voice, contact, location sends). */
+    files: z.boolean(),
+    /** `helper`, and the group, emoji and per-part commands are on (newer helper, owner setting). */
+    extended: z.boolean(),
+  }),
+});
 
 /**
  * Subset of GET /api/v1/server/info used for version gating and discovery.
@@ -127,63 +137,10 @@ export const ServerInfo = z
      * absent/false on older servers, so global search remains local-only until support is explicit.
      */
     supports_message_search: z.boolean().nullish(),
-    /**
-     * Whether the server can build + send a contact card from structured fields — the
-     * `send-contact` action (`POST /api/v1/message/contact`) that assembles a vCard 3.0 server-side
-     * and ships it as an attachment. Additive; absent/false on older servers. The app gates the
-     * composer's "Contact" affordance on this so it never offers a send the server can't fulfil.
-     */
-    supports_send_contact: z.boolean().nullish(),
     /** Whether the RCS media route consumes body text in the same logical send. */
     supports_rcs_text_with_attachment: z.boolean().nullish(),
     /** Retired broad helper flag. Narrow one-file captions use their own capability below. */
     supports_imessage_text_with_attachment: z.boolean().nullish(),
-    /** Whether the server exposes the read-only iMessage reachability lookup. */
-    supports_imessage_availability: z.boolean().nullish(),
-    /** Read-only status of the Mac's signed-in iMessage account; never authorizes alias changes. */
-    supports_imessage_account_status: z.boolean().nullish(),
-    /** A separately reviewed send-from-alias change with fresh vetted-alias checks and readback. */
-    supports_imessage_alias_change: z.boolean().nullish(),
-    /** Separately gated typing start/stop for a proven existing one-to-one iMessage chat. */
-    supports_imessage_typing: z.boolean().nullish(),
-    /** Mark read/unread on a proven existing one-to-one iMessage chat. */
-    supports_imessage_read_state: z.boolean().nullish(),
-    /** One recorded M4A voice note to an existing one-to-one iMessage chat. */
-    supports_imessage_voice_upload: z.boolean().nullish(),
-    /** Whether the authenticated Messages helper can create one-to-one iMessage chats. */
-    supports_imessage_new_chat: z.boolean().nullish(),
-    /** One file upload to a proven existing one-to-one iMessage chat. */
-    supports_imessage_attachment_upload: z.boolean().nullish(),
-    /** PDF is an additive exception; older image-only helpers must not expose it. */
-    supports_imessage_pdf_attachment_upload: z.boolean().nullish(),
-    /** A separate narrow gate for nonblank text sent with that same one-file iMessage upload. */
-    supports_imessage_attachment_caption_upload: z.boolean().nullish(),
-    /** One bounded plain-text send whose durable acknowledgement carries the native message GUID. */
-    supports_imessage_plain_text: z.boolean().nullish(),
-    /** Classic tapbacks on a proven existing one-to-one iMessage, independent of broad Private API. */
-    supports_imessage_reactions: z.boolean().nullish(),
-    /** `/message/react` takes an optional one-time `tempGuid` on iMessage tapbacks (2.0.42+). */
-    supports_imessage_reaction_temp_guid: z.boolean().nullish(),
-    /** Plain-text reply to exact part zero in a proven existing one-to-one iMessage chat. */
-    supports_imessage_replies: z.boolean().nullish(),
-    /** Plain-text edit of exact part zero in a proven existing one-to-one iMessage chat. */
-    supports_imessage_edit: z.boolean().nullish(),
-    /** Plain-text unsend of exact part zero in a proven existing one-to-one iMessage chat. */
-    supports_imessage_unsend: z.boolean().nullish(),
-    /** Delete one whole stored message from an exact existing iMessage chat on the Mac. */
-    supports_imessage_remote_delete: z.boolean().nullish(),
-    /** One allowlisted bubble/screen effect in a proven existing one-to-one iMessage chat. */
-    supports_imessage_effects: z.boolean().nullish(),
-    /** Rename one exact existing iMessage group through the dedicated helper command. */
-    supports_imessage_group_rename: z.boolean().nullish(),
-    /** Set or remove the photo for one exact existing iMessage group. */
-    supports_imessage_group_photo: z.boolean().nullish(),
-    /** Add one canonical address to one exact existing iMessage group. */
-    supports_imessage_group_participant_add: z.boolean().nullish(),
-    /** Remove one exact existing member from one exact iMessage group. */
-    supports_imessage_group_participant_remove: z.boolean().nullish(),
-    /** Leave one exact existing iMessage group through the dedicated narrow command. */
-    supports_imessage_group_leave: z.boolean().nullish(),
     /** Create one plain Apple FaceTime bearer link through its dedicated narrow command. */
     supports_facetime_link_creation: z.boolean().nullish(),
     /** Start one audio/video FaceTime call to one canonical address. */
@@ -192,35 +149,12 @@ export const ServerInfo = z
     supports_facetime_call_answer: z.boolean().nullish(),
     /** Leave one exact FaceTime call through its dedicated narrow command. */
     supports_facetime_call_leave: z.boolean().nullish(),
-    /** One text send with bounded mention ranges in a proven existing iMessage group. */
-    supports_imessage_mentions: z.boolean().nullish(),
-    /** One text send with bounded formatting ranges in a proven one-to-one iMessage chat. */
-    supports_imessage_formatted_messages: z.boolean().nullish(),
-    /** One foreground-acquired current-location card to a proven one-to-one iMessage chat. */
-    supports_imessage_location: z.boolean().nullish(),
-    /** One small, one-time server-owned iMessage attachment schedule. */
-    supports_imessage_scheduled_attachment: z.boolean().nullish(),
     /**
-     * FP-006 restored iMessage features (additive, default false). Each is true only while the
-     * server runs a listed FP-006 Messages helper AND its owner turned the features on. See
-     * `imessageRestoredFeatures.ts` for the request each one admits.
+     * The live state every iMessage feature depends on. App and server ship together, so there is
+     * no flag per feature: a feature is offered when the fact it needs is true and the chat's own
+     * shape allows it. Absent (an older server) or malformed reads as all false.
      */
-    supports_imessage_group_reactions: z.boolean().nullish(),
-    supports_imessage_emoji_reactions: z.boolean().nullish(),
-    supports_imessage_part_reactions: z.boolean().nullish(),
-    supports_imessage_group_replies: z.boolean().nullish(),
-    supports_imessage_part_replies: z.boolean().nullish(),
-    supports_imessage_group_edit: z.boolean().nullish(),
-    supports_imessage_group_unsend: z.boolean().nullish(),
-    supports_imessage_group_effects: z.boolean().nullish(),
-    supports_imessage_group_read_state: z.boolean().nullish(),
-    supports_imessage_group_contact: z.boolean().nullish(),
-    supports_imessage_group_location: z.boolean().nullish(),
-    supports_imessage_attachments_v2: z.boolean().nullish(),
-    supports_imessage_group_attachment_upload: z.boolean().nullish(),
-    supports_imessage_subject: z.boolean().nullish(),
-    supports_imessage_group_name_clear: z.boolean().nullish(),
-    supports_imessage_group_create: z.boolean().nullish(),
+    capabilities: ServerCapabilities.nullish().catch(null),
     /** Whether message payloads can carry bounded, exact Apple multipart topology. */
     supports_message_part_topology: z.boolean().nullish(),
     /** Retired broad iCloud account/alias-control flag; never enables the read-only status screen. */
@@ -261,6 +195,23 @@ export const ServerInfo = z
 // those incoming fields optional so task-local fixtures and partial capability snapshots stay valid.
 export type ServerInfo = z.input<typeof ServerInfo>;
 
+type CapabilitySource = Pick<ServerInfo, 'capabilities'> | null | undefined;
+
+/** The Mac's Messages helper is connected: every iMessage action beyond reading needs it. */
+export function imessageHelperLive(info: CapabilitySource): boolean {
+  return info?.capabilities?.imessage.helper === true;
+}
+
+/** The server can also stage files: iMessage attachment, voice, contact and location sends. */
+export function imessageFilesLive(info: CapabilitySource): boolean {
+  return info?.capabilities?.imessage.files === true;
+}
+
+/** The group, emoji-tapback and per-part iMessage commands are on. */
+export function imessageExtendedLive(info: CapabilitySource): boolean {
+  return info?.capabilities?.imessage.extended === true;
+}
+
 /** Stable identity for only the server flags that can change outgoing-send safety or encoding. */
 export function serverSendCapabilityKey(info: ServerInfo | null | undefined): string {
   if (!info) return 'unknown';
@@ -270,32 +221,13 @@ export function serverSendCapabilityKey(info: ServerInfo | null | undefined): st
     info.supports_rcs_epoch_qualified_ids === true,
     info.supports_message_part_topology === true,
     info.supports_rcs_text_with_attachment === true,
-    info.supports_imessage_attachment_upload === true,
-    info.supports_imessage_pdf_attachment_upload === true,
-    info.supports_imessage_attachment_caption_upload === true,
-    info.supports_imessage_plain_text === true,
-    info.supports_imessage_reactions === true,
-    info.supports_imessage_replies === true,
-    info.supports_imessage_edit === true,
-    info.supports_imessage_unsend === true,
-    info.supports_imessage_remote_delete === true,
-    info.supports_imessage_effects === true,
-    info.supports_imessage_group_rename === true,
-    info.supports_imessage_group_photo === true,
-    info.supports_imessage_group_participant_add === true,
-    info.supports_imessage_group_participant_remove === true,
-    info.supports_imessage_group_leave === true,
+    imessageHelperLive(info),
+    imessageFilesLive(info),
+    imessageExtendedLive(info),
     info.supports_facetime_link_creation === true,
     info.supports_facetime_call_start === true,
     info.supports_facetime_call_answer === true,
     info.supports_facetime_call_leave === true,
-    info.supports_imessage_mentions === true,
-    info.supports_imessage_formatted_messages === true,
-    info.supports_imessage_location === true,
-    info.supports_imessage_scheduled_attachment === true,
-    info.supports_imessage_voice_upload === true,
-    info.supports_send_contact === true,
-    ...IMESSAGE_RESTORED_FEATURES.map((feature) => info[feature] === true),
   ]
     .map(Number)
     .join('');

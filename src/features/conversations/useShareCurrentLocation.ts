@@ -17,6 +17,7 @@ import { useSessionStore } from '@state/sessionStore';
 import { showToast } from '@ui';
 import { presentSendIssue } from '@ui/conversations/sendNotices';
 import { showConfirm, showDialog, useDialogStore, type DialogButton } from '@ui/dialog/dialogStore';
+import { imessageFilesLive } from '@core/models/serverInfo';
 
 /**
  * Send Current Location for the open chat: one confirmed, foreground-only location send.
@@ -57,7 +58,7 @@ export function useShareCurrentLocation(
       !accountLease.isCurrent() ||
       AppState.currentState !== 'active' ||
       capability?.isCurrent() !== true ||
-      capability.serverInfo?.supports_imessage_location !== true
+      !imessageFilesLive(capability.serverInfo)
     )
       return;
 

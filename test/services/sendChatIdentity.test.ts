@@ -26,7 +26,7 @@ const RCS_CAPABILITY = fixedRcsCapabilitySource(
     rcs: true,
     supports_rcs_epoch_qualified_ids: true,
     rcs_provider_epoch: RCS_PROVIDER_EPOCH,
-    supports_send_contact: true,
+    capabilities: { imessage: { helper: false, files: true, extended: false } },
   }),
 );
 
@@ -184,9 +184,9 @@ function startSend(
   http = {
     get: async () => ({
       rcs: true,
-      supports_send_contact: true,
       supports_rcs_epoch_qualified_ids: true,
       rcs_provider_epoch: RCS_PROVIDER_EPOCH,
+      capabilities: { imessage: { helper: false, files: true, extended: false } },
     }),
     post: async (_path: string, _schema: unknown, options?: { json?: unknown }) => {
       const body = (options?.json ?? {}) as { chatGuid?: string };

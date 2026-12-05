@@ -1,4 +1,5 @@
 import { ServerInfo } from '@core/models';
+import { imessageFilesLive, imessageHelperLive } from '@core/models/serverInfo';
 import { captureSessionRcsCapabilityLease } from '@/services/send/rcsAttemptCapability';
 import { sessionAccessors, useSessionStore } from '@state/sessionStore';
 
@@ -14,7 +15,7 @@ describe('sessionAccessors.imessageReadStateEnabled', () => {
     useSessionStore.setState({
       serverInfo: ServerInfo.parse({
         version: '1.9.0',
-        supports_imessage_read_state: true,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       }),
     });
     expect(sessionAccessors.imessageReadStateEnabled()).toBe(true);
@@ -27,13 +28,16 @@ describe('sessionAccessors.imessageGroupReadStateEnabled', () => {
   it('is true only for the explicit FP-006 group read-state switch', () => {
     expect(sessionAccessors.imessageGroupReadStateEnabled()).toBe(false);
     useSessionStore.setState({
-      serverInfo: ServerInfo.parse({ version: '2.0.46', supports_imessage_read_state: true }),
+      serverInfo: ServerInfo.parse({
+        version: '2.0.46',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      }),
     });
     expect(sessionAccessors.imessageGroupReadStateEnabled()).toBe(false);
     useSessionStore.setState({
       serverInfo: ServerInfo.parse({
         version: '2.0.46',
-        supports_imessage_group_read_state: true,
+        capabilities: { imessage: { helper: false, files: false, extended: true } },
       }),
     });
     expect(sessionAccessors.imessageGroupReadStateEnabled()).toBe(true);
@@ -75,15 +79,14 @@ describe('session transport-scoped server info', () => {
 });
 
 describe('session send-capability leases', () => {
-  const uploadAdvertised = (): boolean =>
-    useSessionStore.getState().serverInfo?.supports_imessage_attachment_upload === true;
+  const uploadAdvertised = (): boolean => imessageFilesLive(useSessionStore.getState().serverInfo);
 
-  it('invalidates an in-flight send when the narrow iMessage upload flag turns off', () => {
+  it('invalidates an in-flight send when iMessage file sends turn off', () => {
     const previousSession = useSessionStore.getState();
     const enabled = ServerInfo.parse({
       version: '2.0.15-bbd',
       private_api: true,
-      supports_imessage_attachment_upload: true,
+      capabilities: { imessage: { helper: false, files: true, extended: false } },
     });
     const disabled = ServerInfo.parse({ version: '2.0.15-bbd' });
     try {
@@ -104,69 +107,15 @@ describe('session send-capability leases', () => {
     }
   });
 
-  it('invalidates an in-flight PDF send when PDF support turns off but image support remains', () => {
+  it('parses the helper capability and invalidates its captured send lease', () => {
     const previousSession = useSessionStore.getState();
     const enabled = ServerInfo.parse({
       version: '2.0.15-bbd',
-      supports_imessage_attachment_upload: true,
-      supports_imessage_pdf_attachment_upload: true,
-    });
-    const imageOnly = ServerInfo.parse({
-      version: '2.0.15-bbd',
-      supports_imessage_attachment_upload: true,
-    });
-    try {
-      useSessionStore.getState().connected('https://same-transport.test', 'password', enabled);
-      const lease = captureSessionRcsCapabilityLease();
-      if (!lease) throw new Error('expected connected capability lease');
-      expect(
-        useSessionStore
-          .getState()
-          .setServerInfoForTransport(lease.origin, lease.revision, imageOnly),
-      ).toBe(true);
-      expect(lease.isCurrent()).toBe(false);
-    } finally {
-      useSessionStore.setState(previousSession);
-    }
-  });
-
-  it('invalidates an in-flight caption send when narrow caption support turns off', () => {
-    const previousSession = useSessionStore.getState();
-    const enabled = ServerInfo.parse({
-      version: '2.0.15-bbd',
-      supports_imessage_attachment_upload: true,
-      supports_imessage_attachment_caption_upload: true,
-      supports_imessage_text_with_attachment: true,
-    });
-    const attachmentOnly = ServerInfo.parse({
-      version: '2.0.15-bbd',
-      supports_imessage_attachment_upload: true,
-    });
-    try {
-      expect(enabled.supports_imessage_text_with_attachment).toBe(false);
-      useSessionStore.getState().connected('https://same-transport.test', 'password', enabled);
-      const lease = captureSessionRcsCapabilityLease();
-      if (!lease) throw new Error('expected connected capability lease');
-      expect(
-        useSessionStore
-          .getState()
-          .setServerInfoForTransport(lease.origin, lease.revision, attachmentOnly),
-      ).toBe(true);
-      expect(lease.isCurrent()).toBe(false);
-    } finally {
-      useSessionStore.setState(previousSession);
-    }
-  });
-
-  it('parses the narrow plain-text capability and invalidates its captured send lease', () => {
-    const previousSession = useSessionStore.getState();
-    const enabled = ServerInfo.parse({
-      version: '2.0.15-bbd',
-      supports_imessage_plain_text: true,
+      capabilities: { imessage: { helper: true, files: false, extended: false } },
     });
     const disabled = ServerInfo.parse({ version: '2.0.15-bbd' });
     try {
-      expect(enabled.supports_imessage_plain_text).toBe(true);
+      expect(imessageHelperLive(enabled)).toBe(true);
       useSessionStore.getState().connected('https://same-transport.test', 'password', enabled);
       const lease = captureSessionRcsCapabilityLease();
       if (!lease) throw new Error('expected connected capability lease');

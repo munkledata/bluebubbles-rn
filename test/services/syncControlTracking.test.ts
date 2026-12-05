@@ -1410,7 +1410,10 @@ describe('maybeResumeSync — catch up again once a restarted server has RCS bac
   it('with RCS off, asks once and shows a server upgrade’s new switches', async () => {
     connectSession('https://imessage-only.example', SERVER_INFO);
     // The server was upgraded while the app stayed connected: the reconnect must pick that up.
-    fetchServerInfo.mockResolvedValue({ ...SERVER_INFO, supports_imessage_group_create: true });
+    fetchServerInfo.mockResolvedValue({
+      ...SERVER_INFO,
+      capabilities: { imessage: { helper: false, files: false, extended: true } },
+    });
 
     maybeResumeSync();
     await flush();
@@ -1418,18 +1421,21 @@ describe('maybeResumeSync — catch up again once a restarted server has RCS bac
     await flush(30_000);
 
     expect(fetchServerInfo).toHaveBeenCalledTimes(1);
-    expect(useSessionStore.getState().serverInfo?.supports_imessage_group_create).toBe(true);
+    expect(useSessionStore.getState().serverInfo?.capabilities?.imessage.extended).toBe(true);
     expect(syncRuns()).toBe(afterResume);
   });
 
   it('publishes the ready answer, so new switches show without a cold restart', async () => {
     connectSession('https://rcs-upgraded.example', RCS_READY);
-    fetchServerInfo.mockResolvedValue({ ...RCS_READY, supports_imessage_group_create: true });
+    fetchServerInfo.mockResolvedValue({
+      ...RCS_READY,
+      capabilities: { imessage: { helper: false, files: false, extended: true } },
+    });
 
     maybeResumeSync();
     await flush();
 
-    expect(useSessionStore.getState().serverInfo?.supports_imessage_group_create).toBe(true);
+    expect(useSessionStore.getState().serverInfo?.capabilities?.imessage.extended).toBe(true);
     expect(useSessionStore.getState().serverInfo?.rcs_provider_epoch).toBe(epoch);
   });
 
@@ -1453,10 +1459,13 @@ describe('maybeResumeSync — catch up again once a restarted server has RCS bac
       session.transportRevision,
       'rotated-credential',
     );
-    answer({ ...RCS_READY, supports_imessage_group_create: true });
+    answer({
+      ...RCS_READY,
+      capabilities: { imessage: { helper: false, files: false, extended: true } },
+    });
     await flush();
 
-    expect(useSessionStore.getState().serverInfo?.supports_imessage_group_create).not.toBe(true);
+    expect(useSessionStore.getState().serverInfo?.capabilities?.imessage.extended).not.toBe(true);
   });
 
   it('stops asking after a disconnect and never syncs the next account', async () => {

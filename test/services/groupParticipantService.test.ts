@@ -33,7 +33,7 @@ function capability(enabled = true) {
   return fixedRcsCapabilitySource(
     ServerInfo.parse({
       version: 'test',
-      supports_imessage_group_participant_add: enabled,
+      capabilities: { imessage: { helper: enabled, files: false, extended: false } },
     }),
   );
 }
@@ -42,7 +42,7 @@ function removalCapability(enabled = true) {
   return fixedRcsCapabilitySource(
     ServerInfo.parse({
       version: 'test',
-      supports_imessage_group_participant_remove: enabled,
+      capabilities: { imessage: { helper: enabled, files: false, extended: false } },
     }),
   );
 }
@@ -51,16 +51,17 @@ function membershipCapability() {
   return fixedRcsCapabilitySource(
     ServerInfo.parse({
       version: 'test',
-      supports_imessage_group_participant_add: true,
-      supports_imessage_group_participant_remove: true,
-      supports_imessage_group_leave: true,
+      capabilities: { imessage: { helper: true, files: false, extended: false } },
     }),
   );
 }
 
 function leaveCapability(enabled = true) {
   return fixedRcsCapabilitySource(
-    ServerInfo.parse({ version: 'test', supports_imessage_group_leave: enabled }),
+    ServerInfo.parse({
+      version: 'test',
+      capabilities: { imessage: { helper: enabled, files: false, extended: false } },
+    }),
   );
 }
 

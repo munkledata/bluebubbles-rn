@@ -13,10 +13,17 @@ import {
   resumeRealtimeDeliveries,
 } from '@/services/realtime/deliveryCoordinator';
 
-const FLAG = 'supports_imessage_group_rename' as const;
+import { imessageHelperLive } from '@core/models';
+
+const FLAG = imessageHelperLive;
 
 function capability(advertised: boolean, current = true) {
-  return { serverInfo: { [FLAG]: advertised }, isCurrent: () => current };
+  return {
+    serverInfo: {
+      capabilities: { imessage: { helper: advertised, files: false, extended: false } },
+    },
+    isCurrent: () => current,
+  };
 }
 
 afterEach(() => {

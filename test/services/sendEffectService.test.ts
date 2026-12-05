@@ -30,7 +30,10 @@ function seedChat(raw: Database.Database, participantCount = 1): void {
 
 function capability() {
   return fixedRcsCapabilitySource(
-    ServerInfo.parse({ version: 'test', supports_imessage_effects: true }),
+    ServerInfo.parse({
+      version: 'test',
+      capabilities: { imessage: { helper: true, files: false, extended: false } },
+    }),
   );
 }
 
@@ -200,7 +203,10 @@ describe('sendIMessageEffect', () => {
       return response.promise;
     });
     let current = true;
-    const info = ServerInfo.parse({ version: 'test', supports_imessage_effects: true });
+    const info = ServerInfo.parse({
+      version: 'test',
+      capabilities: { imessage: { helper: true, files: false, extended: false } },
+    });
     const source: RcsCapabilityLease = {
       kind: 'session',
       origin: 'https://effect.test',
@@ -311,7 +317,7 @@ describe('sendIMessageEffect in an iMessage group (FP-006)', () => {
       { chatGuid: GROUP, text: 'boom', effectId: SLAM },
       10_000,
       undefined,
-      source({ supports_imessage_group_effects: true }),
+      source({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
     );
     expect(result).toMatchObject({ status: 'accepted' });
     expect(transport.post).toHaveBeenCalledTimes(1);
@@ -326,9 +332,17 @@ describe('sendIMessageEffect in an iMessage group (FP-006)', () => {
   });
 
   it.each([
-    ['only the one-to-one switch is on', { supports_imessage_effects: true }, undefined],
+    [
+      'only the one-to-one switch is on',
+      { capabilities: { imessage: { helper: true, files: false, extended: false } } },
+      undefined,
+    ],
     ['the group switch is off', {}, undefined],
-    ['a member is not iMessage', { supports_imessage_group_effects: true }, ['iMessage', 'SMS']],
+    [
+      'a member is not iMessage',
+      { capabilities: { imessage: { helper: false, files: false, extended: true } } },
+      ['iMessage', 'SMS'],
+    ],
   ])(
     'refuses a group effect before anything is stored when %s',
     async (_label, flags, services) => {
@@ -359,7 +373,7 @@ describe('sendIMessageEffect in an iMessage group (FP-006)', () => {
         { chatGuid: CHAT_GUID, text: 'boom', effectId: SLAM },
         10_000,
         undefined,
-        source({ supports_imessage_group_effects: true }),
+        source({ capabilities: { imessage: { helper: false, files: false, extended: true } } }),
       ),
     ).resolves.toEqual({ status: 'rejected' });
     expect(transport.post).not.toHaveBeenCalled();

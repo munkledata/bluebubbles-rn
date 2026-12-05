@@ -31,7 +31,11 @@ function seedGroup(raw: Database.Database, guid = CHAT_GUID): void {
   }
 }
 
-function capability(flags: Record<string, boolean> = { supports_imessage_group_name_clear: true }) {
+function capability(
+  flags: Record<string, unknown> = {
+    capabilities: { imessage: { helper: false, files: false, extended: true } },
+  },
+) {
   return fixedRcsCapabilitySource(ServerInfo.parse({ version: 'test', ...flags }));
 }
 
@@ -179,7 +183,7 @@ describe('clearExactIMessageGroupName', () => {
         transport.http,
         { chatGuid: CHAT_GUID },
         undefined,
-        capability({ supports_imessage_group_rename: true }),
+        capability({ capabilities: { imessage: { helper: true, files: false, extended: false } } }),
       ),
     ).resolves.toEqual({ status: 'rejected' });
 
@@ -223,7 +227,7 @@ describe('clearExactIMessageGroupName', () => {
       transport.http,
       { chatGuid: CHAT_GUID, displayName: 'New Name' },
       undefined,
-      capability({ supports_imessage_group_rename: true }),
+      capability({ capabilities: { imessage: { helper: true, files: false, extended: false } } }),
     );
     await started.promise;
 
@@ -254,7 +258,10 @@ describe('clearExactIMessageGroupName', () => {
       kind: 'session',
       origin: 'https://clear.test',
       revision: 1,
-      serverInfo: ServerInfo.parse({ version: 'test', supports_imessage_group_name_clear: true }),
+      serverInfo: ServerInfo.parse({
+        version: 'test',
+        capabilities: { imessage: { helper: false, files: false, extended: true } },
+      }),
       isCurrent: () => current,
       publish: () => false,
     };
@@ -273,19 +280,19 @@ describe('clearExactIMessageGroupName', () => {
     expect(transport.post).toHaveBeenCalledTimes(1);
   });
 
-  it('removes a native any;+; group name: its own switch is an FP-006 switch, so the gate is open', async () => {
+  it('removes a native any;+; group name only while the extended commands are on', async () => {
     const ANY_GUID = 'any;+;chat987654321';
     seedGroup(raw, ANY_GUID);
     const transport = fakeHttp(async () => ({ cleared: true, guid: ANY_GUID }));
 
-    // Without the switch nothing is sent, even when other restored switches are on.
+    // Without the extended commands nothing is sent.
     await expect(
       clearExactIMessageGroupName(
         db,
         transport.http,
         { chatGuid: ANY_GUID },
         undefined,
-        capability({ supports_imessage_group_reactions: true }),
+        capability({ capabilities: { imessage: { helper: true, files: false, extended: false } } }),
       ),
     ).resolves.toEqual({ status: 'rejected' });
     expect(transport.post).not.toHaveBeenCalled();

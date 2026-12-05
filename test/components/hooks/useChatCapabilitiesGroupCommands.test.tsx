@@ -6,13 +6,15 @@ import { resolveChatService } from '@utils';
 import { act, renderHook } from '../support/renderWithTheme';
 
 const GROUP = 'iMessage;+;chat-1234';
-/** How macOS 26+ stores the same group; bbd takes it only while its FP-006 gate is open. */
+/** How macOS 26+ stores the same group. */
 const ANY_GROUP = 'any;+;chat-1234';
 
-/** The two features' own reviewed switches. */
-const NARROW_ON = { supports_imessage_mentions: true, supports_imessage_remote_delete: true };
-/** Any one restored switch being on proves bbd's FP-006 gate is open. */
-const GATE_OPEN = { supports_imessage_group_reactions: true };
+const caps = (helper: boolean, extended: boolean) => ({
+  capabilities: { imessage: { helper, files: false, extended } },
+});
+const HELPER_ONLY = caps(true, false);
+/** The extended commands also make the server take group commands for any;+; groups. */
+const EXTENDED = caps(true, true);
 
 function groupHeader(overrides: Partial<ChatHeaderRow> = {}): ChatHeaderRow {
   return {
@@ -49,40 +51,37 @@ afterEach(() => {
 });
 
 describe('useChatCapabilities: @mentions and Delete from Mac in any;+; groups', () => {
-  it('offers both in an any;+; group only while the restored gate is open', async () => {
-    let caps = await capabilitiesFor(NARROW_ON, groupHeader());
-    expect(caps.imessageMentionsAvailable).toBe(false);
-    expect(caps.mentionParticipants).toEqual([]);
-    expect(caps.imessageRemoteDeleteAvailable).toBe(false);
+  it('offers both in an any;+; group only while the extended commands are on', async () => {
+    let result = await capabilitiesFor(HELPER_ONLY, groupHeader());
+    expect(result.imessageMentionsAvailable).toBe(false);
+    expect(result.mentionParticipants).toEqual([]);
+    expect(result.imessageRemoteDeleteAvailable).toBe(false);
 
-    caps = await capabilitiesFor({ ...NARROW_ON, ...GATE_OPEN }, groupHeader());
-    expect(caps.imessageMentionsAvailable).toBe(true);
-    expect(caps.mentionParticipants).toEqual([
+    result = await capabilitiesFor(EXTENDED, groupHeader());
+    expect(result.imessageMentionsAvailable).toBe(true);
+    expect(result.mentionParticipants).toEqual([
       { address: 'ann@example.com', label: 'Ann' },
       { address: 'ben@example.com', label: 'Ben' },
     ]);
-    expect(caps.imessageRemoteDeleteAvailable).toBe(true);
+    expect(result.imessageRemoteDeleteAvailable).toBe(true);
   });
 
-  it('keeps an iMessage;+; group on its reviewed proof whether or not the gate is open', async () => {
-    for (const fields of [NARROW_ON, { ...NARROW_ON, ...GATE_OPEN }]) {
-      const caps = await capabilitiesFor(fields, groupHeader({ guid: GROUP }));
-      expect(caps.imessageMentionsAvailable).toBe(true);
-      expect(caps.imessageRemoteDeleteAvailable).toBe(true);
+  it('offers both in an iMessage;+; group whether or not the extended commands are on', async () => {
+    for (const fields of [HELPER_ONLY, EXTENDED]) {
+      const result = await capabilitiesFor(fields, groupHeader({ guid: GROUP }));
+      expect(result.imessageMentionsAvailable).toBe(true);
+      expect(result.imessageRemoteDeleteAvailable).toBe(true);
     }
   });
 
-  it("still needs each feature's own switch and an all-iMessage member list", async () => {
-    let caps = await capabilitiesFor(GATE_OPEN, groupHeader());
-    expect(caps.imessageMentionsAvailable).toBe(false);
-    expect(caps.imessageRemoteDeleteAvailable).toBe(false);
+  it('still needs a connected helper and an all-iMessage member list', async () => {
+    let result = await capabilitiesFor(caps(false, false), groupHeader({ guid: GROUP }));
+    expect(result.imessageMentionsAvailable).toBe(false);
+    expect(result.imessageRemoteDeleteAvailable).toBe(false);
 
-    caps = await capabilitiesFor(
-      { ...NARROW_ON, ...GATE_OPEN },
-      groupHeader({ handleServices: 'iMessage,SMS' }),
-    );
-    expect(caps.imessageMentionsAvailable).toBe(false);
-    expect(caps.mentionParticipants).toEqual([]);
-    expect(caps.imessageRemoteDeleteAvailable).toBe(false);
+    result = await capabilitiesFor(EXTENDED, groupHeader({ handleServices: 'iMessage,SMS' }));
+    expect(result.imessageMentionsAvailable).toBe(false);
+    expect(result.mentionParticipants).toEqual([]);
+    expect(result.imessageRemoteDeleteAvailable).toBe(false);
   });
 });

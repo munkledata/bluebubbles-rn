@@ -8,6 +8,7 @@ import {
   MAX_SEND_ATTACHMENT_TEXT_BYTES,
   isSupportedImessageAttachmentType,
   isSupportedImessageVoiceType,
+  imessageFilesLive,
 } from '@core/models/serverInfo';
 import {
   canSendRestoredIMessageAttachments,
@@ -412,12 +413,7 @@ export async function sendImageMessage(
     if (!capabilityGuard()) throw new DbCommitGuardRejectedError();
     oneToOne = isProvenOneToOneIMessageChat(header);
     const narrowUsable =
-      oneToOne &&
-      serverInfo?.supports_imessage_attachment_upload === true &&
-      isSupportedImessageAttachmentFile(image) &&
-      (image.mimeType !== 'application/pdf' ||
-        serverInfo.supports_imessage_pdf_attachment_upload === true) &&
-      (args.text === undefined || serverInfo.supports_imessage_attachment_caption_upload === true);
+      oneToOne && imessageFilesLive(serverInfo) && isSupportedImessageAttachmentFile(image);
     restoredRoute =
       !imessageVoice &&
       (additionalImages.length > 0 || !narrowUsable) &&
@@ -433,29 +429,12 @@ export async function sendImageMessage(
   // still requires its own live bridge rather than inheriting authority from `private_api`.
   if (imessageAttachment && !restoredRoute) {
     const serverInfo = capability.serverInfo;
-    if (
-      !serverInfo ||
-      (imessageVoice
-        ? serverInfo.supports_imessage_voice_upload !== true
-        : serverInfo.supports_imessage_attachment_upload !== true)
-    ) {
+    if (!imessageFilesLive(serverInfo)) {
       throw new Error(
         imessageVoice
           ? 'This server cannot send iMessage voice notes.'
           : 'This server cannot send iMessage attachments.',
       );
-    }
-    if (
-      image.mimeType === 'application/pdf' &&
-      serverInfo.supports_imessage_pdf_attachment_upload !== true
-    ) {
-      throw new Error('This server cannot send PDF iMessage attachments.');
-    }
-    if (
-      args.text !== undefined &&
-      serverInfo.supports_imessage_attachment_caption_upload !== true
-    ) {
-      throw new Error('This server cannot send text with an iMessage attachment.');
     }
     if (!oneToOne) {
       throw new Error('A proven existing one-to-one iMessage chat is required.');
@@ -532,15 +511,6 @@ export async function sendImageMessage(
           ? 'Choose one recorded M4A voice note no larger than 10 MiB.'
           : 'Choose one JPEG, PNG, or PDF file no larger than 10 MiB.',
       );
-    }
-    if (
-      imessageAttachment &&
-      !restoredRoute &&
-      image.mimeType === 'application/pdf' &&
-      capability.serverInfo?.supports_imessage_pdf_attachment_upload !== true
-    ) {
-      await cacheReservation.release().catch(() => undefined);
-      throw new Error('This server cannot send PDF iMessage attachments.');
     }
   }
 

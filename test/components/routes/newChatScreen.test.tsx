@@ -374,6 +374,8 @@ function expectImageUriHost(tree: unknown, uri = PRIVATE_URI): void {
 }
 
 beforeEach(() => {
+  // Unanswered unless a test answers it, so a recipient's availability stays unknown.
+  mockCheckAvailability.mockReset().mockReturnValue(new Promise(() => undefined));
   mockNavigateWithoutPrompt.mockReset().mockImplementation((navigate) => navigate());
   clearForwardAttachmentHandoffs();
   resumeRealtimeDeliveries();
@@ -460,7 +462,10 @@ describe('NewChatScreen — opening an existing conversation', () => {
   };
   beforeEach(() => {
     useSessionStore.setState({
-      serverInfo: ServerInfo.parse({ version: 'test', supports_imessage_new_chat: true }),
+      serverInfo: ServerInfo.parse({
+        version: 'test',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      }),
     });
     mockFindChat.mockResolvedValue([existing(PRIVATE_EXISTING_GUID)]);
   });
@@ -576,8 +581,7 @@ describe('NewChatScreen — Start adds to an existing conversation', () => {
     useSessionStore.setState({
       serverInfo: ServerInfo.parse({
         version: 'test',
-        supports_imessage_new_chat: true,
-        supports_imessage_plain_text: true,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       }),
     });
   });
@@ -717,23 +721,6 @@ describe('NewChatScreen — Start adds to an existing conversation', () => {
     expect(mockReplace).toHaveBeenCalledWith(`/chat/${encodeURIComponent('any;+;chat-old')}`);
     expect(mockSend).not.toHaveBeenCalled();
     expect(mockCreateNewChat).not.toHaveBeenCalled();
-  });
-
-  it('creates as before when the server has no exact iMessage text route', async () => {
-    useSessionStore.setState({
-      serverInfo: ServerInfo.parse({ version: 'test', supports_imessage_new_chat: true }),
-    });
-    mockCreateNewChat.mockResolvedValue('any;-;+15559999999');
-    mockFindChat.mockResolvedValue([existing('any;-;+15559999999')]);
-    await renderWithTheme(<NewChatScreen />);
-    await addRecipient('+15559999999');
-    await typeMessage('hello');
-    expect(screen.queryByText('Start sends your message to the existing conversation.')).toBeNull();
-
-    await pressStart();
-
-    await waitFor(() => expect(mockCreateNewChat).toHaveBeenCalledTimes(1));
-    expect(mockSend).not.toHaveBeenCalled();
   });
 
   it('stays with the message when the send is refused before it was queued', async () => {
@@ -968,8 +955,8 @@ describe('NewChatScreen — service-scoped creation boundary', () => {
         version: 'test',
         rcs: true,
         ...RCS_SERVER_IDENTITY,
-        supports_imessage_new_chat: true,
         private_api: false,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       }),
     });
     mockCreateNewChat.mockResolvedValue('iMessage;-;+15551230000');
@@ -1002,7 +989,10 @@ describe('NewChatScreen — service-scoped creation boundary', () => {
   it('keeps an iMessage draft and the exact request id for retry after an uncertain failure', async () => {
     jest.spyOn(logger, 'error').mockImplementation(() => undefined);
     useSessionStore.setState({
-      serverInfo: ServerInfo.parse({ version: 'test', supports_imessage_new_chat: true }),
+      serverInfo: ServerInfo.parse({
+        version: 'test',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      }),
     });
     mockCreateNewChat
       .mockRejectedValueOnce(new Error('uncertain response'))
@@ -1036,7 +1026,10 @@ describe('NewChatScreen — service-scoped creation boundary', () => {
   it('reports a known unavailable helper without suggesting the message may have been sent', async () => {
     jest.spyOn(logger, 'error').mockImplementation(() => undefined);
     useSessionStore.setState({
-      serverInfo: ServerInfo.parse({ version: 'test', supports_imessage_new_chat: true }),
+      serverInfo: ServerInfo.parse({
+        version: 'test',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      }),
     });
     mockCreateNewChat.mockRejectedValueOnce(
       ApiError.fromStatus(503, 'unavailable', undefined, 'imessage_new_chat_unavailable'),
@@ -1066,7 +1059,10 @@ describe('NewChatScreen — service-scoped creation boundary', () => {
   ])('keeps the uncertain-send warning for %s', async (_name, failure) => {
     jest.spyOn(logger, 'error').mockImplementation(() => undefined);
     useSessionStore.setState({
-      serverInfo: ServerInfo.parse({ version: 'test', supports_imessage_new_chat: true }),
+      serverInfo: ServerInfo.parse({
+        version: 'test',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      }),
     });
     mockCreateNewChat.mockRejectedValueOnce(failure);
     await renderWithTheme(<NewChatScreen />);
@@ -1089,7 +1085,7 @@ describe('NewChatScreen — service-scoped creation boundary', () => {
         version: 'test',
         rcs: true,
         ...RCS_SERVER_IDENTITY,
-        supports_imessage_new_chat: true,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       }),
     });
     stageShare(PRIVATE_SHARE_BATCH, 'hello', []);
@@ -1217,7 +1213,7 @@ describe('NewChatScreen — shared-in prefill', () => {
         rcs: true,
         ...RCS_SERVER_IDENTITY,
         supports_rcs_send_attempt_ownership: true,
-        supports_imessage_new_chat: true,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       }),
     });
     stageShare(PRIVATE_SHARE_BATCH);
@@ -1247,9 +1243,9 @@ describe('NewChatScreen — shared-in prefill', () => {
       serverInfo: ServerInfo.parse({
         version: 'test',
         rcs: true,
-        supports_imessage_new_chat: true,
         supports_rcs_send_attempt_ownership: true,
         ...RCS_SERVER_IDENTITY,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       }),
     });
     stageShare(PRIVATE_SHARE_BATCH, PRIVATE_MESSAGE, []);
@@ -1529,7 +1525,10 @@ describe('NewChatScreen — recipient entry + create', () => {
 describe('NewChatScreen — standard recipient addresses', () => {
   const useIMessageOnly = (): void => {
     useSessionStore.setState({
-      serverInfo: ServerInfo.parse({ version: 'test', supports_imessage_new_chat: true }),
+      serverInfo: ServerInfo.parse({
+        version: 'test',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      }),
     });
   };
 
@@ -1740,7 +1739,10 @@ describe('NewChatScreen — account ownership and handoff lifetime', () => {
     'keeps fresh B existing-chat routing when retired A lookup settles with %s',
     async (outcome) => {
       useSessionStore.setState({
-        serverInfo: ServerInfo.parse({ version: 'test', supports_imessage_new_chat: true }),
+        serverInfo: ServerInfo.parse({
+          version: 'test',
+          capabilities: { imessage: { helper: true, files: false, extended: false } },
+        }),
       });
       const oldLookup = deferred<ExistingChatMatch[]>();
       const freshLookup = deferred<ExistingChatMatch[]>();
@@ -1910,7 +1912,10 @@ describe('NewChatScreen — validation', () => {
 describe('NewChatScreen — existing conversation', () => {
   beforeEach(() => {
     useSessionStore.setState({
-      serverInfo: ServerInfo.parse({ version: 'test', supports_imessage_new_chat: true }),
+      serverInfo: ServerInfo.parse({
+        version: 'test',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      }),
     });
   });
 
@@ -2291,9 +2296,9 @@ describe('NewChatScreen — RCS file size limit', () => {
       serverInfo: ServerInfo.parse({
         version: 'test',
         rcs: true,
-        supports_imessage_new_chat: true,
         supports_rcs_send_attempt_ownership: true,
         ...RCS_SERVER_IDENTITY,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       }),
     });
     stageShare(PRIVATE_SHARE_BATCH, PRIVATE_MESSAGE, [{ ...sharedPrivateImage(), size }]);
@@ -2355,8 +2360,7 @@ describe('NewChatScreen — RCS file size limit', () => {
 describe('NewChatScreen — iMessage availability', () => {
   const imessageWithAvailability = ServerInfo.parse({
     version: 'test',
-    supports_imessage_new_chat: true,
-    supports_imessage_availability: true,
+    capabilities: { imessage: { helper: true, files: false, extended: false } },
   });
   beforeEach(() => {
     mockCheckAvailability.mockReset();
@@ -2392,17 +2396,6 @@ describe('NewChatScreen — iMessage availability', () => {
     await waitFor(() => expect(mockCheckAvailability).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('button', { name: /on iMessage\)$/ })).toBeNull();
     expect(screen.queryByText(/isn’t on iMessage/)).toBeNull();
-  });
-
-  it('never looks up a recipient when the server lacks the lookup', async () => {
-    useSessionStore.setState({
-      serverInfo: ServerInfo.parse({ version: 'test', supports_imessage_new_chat: true }),
-    });
-    await renderWithTheme(<NewChatScreen />);
-    await addRecipient(PRIVATE_ADDRESS);
-
-    await screen.findByRole('button', { name: /^Remove / });
-    expect(mockCheckAvailability).not.toHaveBeenCalled();
   });
 
   it('never looks up a recipient for an RCS message', async () => {
@@ -2490,8 +2483,8 @@ describe('NewChatScreen — opened from "Message <name>" on a group message', ()
         version: 'test',
         rcs: true,
         ...RCS_SERVER_IDENTITY,
-        supports_imessage_new_chat: true,
         private_api: false,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       }),
     });
   };
@@ -2548,8 +2541,7 @@ describe('NewChatScreen — new iMessage group (FP-006 group create)', () => {
     useSessionStore.setState({
       serverInfo: ServerInfo.parse({
         version: 'test',
-        supports_imessage_new_chat: true,
-        supports_imessage_group_create: enabled,
+        capabilities: { imessage: { helper: true, files: false, extended: enabled } },
       }),
     });
   };

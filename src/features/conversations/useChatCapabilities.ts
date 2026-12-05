@@ -4,9 +4,13 @@ import {
   canSendRestoredIMessageSubject,
   restoredGroupCommandsAcceptAnyPrefix,
 } from '@core/models/imessageRestoredFeatures';
+import {
+  imessageExtendedLive,
+  imessageFilesLive,
+  imessageHelperLive,
+} from '@core/models/serverInfo';
 import { currentRcsProviderEpoch, isCurrentRcsChatGuid } from '@core/rcs/providerIdentity';
 import type { ChatHeaderRow } from '@db/repositories';
-import type { ServerCapabilityFlag } from '@/services/capabilityGatedAction';
 import { useSendAttachmentTextSupported, useSessionStore } from '@state/sessionStore';
 import {
   isProvenIMessageGroupChat,
@@ -69,10 +73,6 @@ export interface ChatCapabilities {
   attachmentFeaturesAvailable: boolean;
 }
 
-function useServerSupports(flag: ServerCapabilityFlag): boolean {
-  return useSessionStore((s) => s.serverInfo?.[flag] === true);
-}
-
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
 
 /**
@@ -96,35 +96,13 @@ export function useChatCapabilities(
 ): ChatCapabilities {
   const rcsAvailable = useSessionStore((s) => isCurrentRcsChatGuid(s.serverInfo, guid));
   const newChatAvailable = useSessionStore(
-    (s) =>
-      currentRcsProviderEpoch(s.serverInfo) !== null ||
-      s.serverInfo?.supports_imessage_new_chat === true,
+    (s) => currentRcsProviderEpoch(s.serverInfo) !== null || imessageHelperLive(s.serverInfo),
   );
   const serverInfoLoaded = useSessionStore((s) => s.serverInfo != null);
-  const attachmentSupported = useServerSupports('supports_imessage_attachment_upload');
-  const pdfSupported = useServerSupports('supports_imessage_pdf_attachment_upload');
-  const reactionSupported = useServerSupports('supports_imessage_reactions');
-  const replySupported = useServerSupports('supports_imessage_replies');
-  const editSupported = useServerSupports('supports_imessage_edit');
-  const unsendSupported = useServerSupports('supports_imessage_unsend');
-  const remoteDeleteSupported = useServerSupports('supports_imessage_remote_delete');
-  const effectsSupported = useServerSupports('supports_imessage_effects');
-  const mentionsSupported = useServerSupports('supports_imessage_mentions');
-  const formattedSupported = useServerSupports('supports_imessage_formatted_messages');
-  const typingSupported = useServerSupports('supports_imessage_typing');
-  const voiceSupported = useServerSupports('supports_imessage_voice_upload');
-  const scheduledAttachmentSupported = useServerSupports('supports_imessage_scheduled_attachment');
-  const contactSupported = useServerSupports('supports_send_contact');
-  const locationSupported = useServerSupports('supports_imessage_location');
-  // FP-006 restored switches; each is absent (false) on an older server.
-  const groupReactionsSupported = useServerSupports('supports_imessage_group_reactions');
-  const emojiReactionsSupported = useServerSupports('supports_imessage_emoji_reactions');
-  const partReactionsSupported = useServerSupports('supports_imessage_part_reactions');
-  const groupRepliesSupported = useServerSupports('supports_imessage_group_replies');
-  const partRepliesSupported = useServerSupports('supports_imessage_part_replies');
-  const groupEditSupported = useServerSupports('supports_imessage_group_edit');
-  const groupUnsendSupported = useServerSupports('supports_imessage_group_unsend');
-  const groupEffectsSupported = useServerSupports('supports_imessage_group_effects');
+  // The three live facts every iMessage feature here depends on; the chat's shape decides the rest.
+  const helper = useSessionStore((s) => imessageHelperLive(s.serverInfo));
+  const files = useSessionStore((s) => imessageFilesLive(s.serverInfo));
+  const extended = useSessionStore((s) => imessageExtendedLive(s.serverInfo));
   const subjectSupported = useSessionStore((s) =>
     canSendRestoredIMessageSubject(s.serverInfo, guid),
   );
@@ -145,24 +123,21 @@ export function useChatCapabilities(
   // this wider proof; the participant set must still be explicitly all iMessage.
   const restoredGroup =
     exactIMessageHeader && isProvenIMessageGroupChat(header, { allowAnyGroupPrefix: true });
-  // Mentions and Delete from Mac keep their own switches. bbd also takes them in an `any;+;` group,
-  // exactly while its FP-006 gate is open, which any restored switch being on proves.
+  // The server also takes mentions and Delete from Mac in an `any;+;` group while extended is on.
   const anyGroupPrefixAccepted = useSessionStore((s) =>
     restoredGroupCommandsAcceptAnyPrefix(s.serverInfo),
   );
   const narrowGroupTarget = anyGroupPrefixAccepted ? restoredGroup : group;
-  const imessageReactionsAvailable =
-    (reactionSupported && oneToOne) || (groupReactionsSupported && restoredGroup);
-  const imessageRepliesAvailable =
-    (replySupported && oneToOne) || (groupRepliesSupported && restoredGroup);
+  const imessageReactionsAvailable = helper && (oneToOne || (extended && restoredGroup));
+  const imessageRepliesAvailable = helper && (oneToOne || (extended && restoredGroup));
   const rcsInteractiveFeaturesAvailable = rcsAvailable && chatService === 'RCS';
 
-  const imessageNarrowAttachmentsAvailable = attachmentSupported && oneToOne;
+  const imessageNarrowAttachmentsAvailable = files && oneToOne;
   const imessageRestoredAttachmentsAvailable =
     restoredAttachmentsSupported && (oneToOne || restoredGroup);
   const imessageAttachmentFeaturesAvailable =
     imessageNarrowAttachmentsAvailable || imessageRestoredAttachmentsAvailable;
-  const imessageMentionsAvailable = mentionsSupported && narrowGroupTarget;
+  const imessageMentionsAvailable = helper && narrowGroupTarget;
   const mentionParticipants = useMemo((): MentionParticipant[] => {
     if (!imessageMentionsAvailable || !header) return [];
     const names = participantList(header.participantNames);
@@ -188,45 +163,41 @@ export function useChatCapabilities(
       ? participants
       : [];
   }, [header, imessageMentionsAvailable]);
-  const imessageVoiceAvailable = voiceSupported && oneToOne;
+  const imessageVoiceAvailable = files && oneToOne;
 
   return {
     rcsAvailable,
     newChatAvailable,
     serverInfoLoaded,
     rcsInteractiveFeaturesAvailable,
-    contactCardAvailable: rcsInteractiveFeaturesAvailable || (contactSupported && oneToOne),
-    currentLocationAvailable: locationSupported && oneToOne,
+    contactCardAvailable: rcsInteractiveFeaturesAvailable || (files && oneToOne),
+    currentLocationAvailable: files && oneToOne,
     supportsSendAttachmentText,
     imessageAttachmentFeaturesAvailable,
     imessageNarrowAttachmentsAvailable,
     imessageRestoredAttachmentsAvailable,
-    imessagePdfFeaturesAvailable:
-      (imessageNarrowAttachmentsAvailable && pdfSupported) || imessageRestoredAttachmentsAvailable,
-    imessageScheduledAttachmentsAvailable:
-      imessageNarrowAttachmentsAvailable && scheduledAttachmentSupported,
+    imessagePdfFeaturesAvailable: imessageAttachmentFeaturesAvailable,
+    imessageScheduledAttachmentsAvailable: imessageNarrowAttachmentsAvailable,
     // The restored route always takes a caption.
     imessageCaptionFeaturesAvailable:
       (imessageNarrowAttachmentsAvailable && supportsSendAttachmentText) ||
       imessageRestoredAttachmentsAvailable,
     imessageReactionsAvailable,
-    imessageEmojiReactionsAvailable: imessageReactionsAvailable && emojiReactionsSupported,
-    imessagePartReactionsAvailable: imessageReactionsAvailable && partReactionsSupported,
+    imessageEmojiReactionsAvailable: imessageReactionsAvailable && extended,
+    imessagePartReactionsAvailable: imessageReactionsAvailable && extended,
     imessageRepliesAvailable,
-    imessagePartRepliesAvailable: imessageRepliesAvailable && partRepliesSupported,
-    imessageEditsAvailable: (editSupported && oneToOne) || (groupEditSupported && restoredGroup),
-    imessageUnsendsAvailable:
-      (unsendSupported && oneToOne) || (groupUnsendSupported && restoredGroup),
-    imessageRemoteDeleteAvailable: remoteDeleteSupported && (oneToOne || narrowGroupTarget),
+    imessagePartRepliesAvailable: imessageRepliesAvailable && extended,
+    imessageEditsAvailable: helper && (oneToOne || (extended && restoredGroup)),
+    imessageUnsendsAvailable: helper && (oneToOne || (extended && restoredGroup)),
+    imessageRemoteDeleteAvailable: helper && (oneToOne || narrowGroupTarget),
     imessageEffectsAvailable:
-      (effectsSupported && oneToOne && header?.participantCount === 1) ||
-      (groupEffectsSupported && restoredGroup),
-    imessageFormattedAvailable: formattedSupported && oneToOne,
+      helper && ((oneToOne && header?.participantCount === 1) || (extended && restoredGroup)),
+    imessageFormattedAvailable: helper && oneToOne,
     imessageSubjectAvailable: subjectSupported && (oneToOne || restoredGroup),
     imessageMentionsAvailable,
     mentionParticipants,
     imessageVoiceAvailable,
-    typingFeaturesAvailable: rcsInteractiveFeaturesAvailable || (typingSupported && oneToOne),
+    typingFeaturesAvailable: rcsInteractiveFeaturesAvailable || (helper && oneToOne),
     voiceFeaturesAvailable: rcsInteractiveFeaturesAvailable || imessageVoiceAvailable,
     attachmentFeaturesAvailable:
       rcsInteractiveFeaturesAvailable || imessageAttachmentFeaturesAvailable,

@@ -29,6 +29,8 @@ import { useReactiveQuery } from '@db/useReactiveQuery';
 import {
   MAX_IMESSAGE_GROUP_PHOTO_BYTES,
   isSupportedImessageGroupPhotoType,
+  imessageExtendedLive,
+  imessageHelperLive,
 } from '@core/models/serverInfo';
 import { isCanonicalIMessageParticipantAddress } from '@core/api/endpoints/chats';
 import {
@@ -249,24 +251,20 @@ function ChatSettingsScreen({
   const theme = useTheme();
   const router = useRouter();
   const { data } = useChatHeader(guid);
-  const appleGroupRenameSupported = useSessionStore(
-    (state) => state.serverInfo?.supports_imessage_group_rename === true,
+  const appleGroupRenameSupported = useSessionStore((state) =>
+    imessageHelperLive(state.serverInfo),
   );
-  const appleGroupNameClearSupported = useSessionStore(
-    (state) => state.serverInfo?.supports_imessage_group_name_clear === true,
+  const appleGroupNameClearSupported = useSessionStore((state) =>
+    imessageExtendedLive(state.serverInfo),
   );
-  const appleGroupPhotoSupported = useSessionStore(
-    (state) => state.serverInfo?.supports_imessage_group_photo === true,
+  const appleGroupPhotoSupported = useSessionStore((state) => imessageHelperLive(state.serverInfo));
+  const appleGroupParticipantAddSupported = useSessionStore((state) =>
+    imessageHelperLive(state.serverInfo),
   );
-  const appleGroupParticipantAddSupported = useSessionStore(
-    (state) => state.serverInfo?.supports_imessage_group_participant_add === true,
+  const appleGroupParticipantRemoveSupported = useSessionStore((state) =>
+    imessageHelperLive(state.serverInfo),
   );
-  const appleGroupParticipantRemoveSupported = useSessionStore(
-    (state) => state.serverInfo?.supports_imessage_group_participant_remove === true,
-  );
-  const appleGroupLeaveSupported = useSessionStore(
-    (state) => state.serverInfo?.supports_imessage_group_leave === true,
-  );
+  const appleGroupLeaveSupported = useSessionStore((state) => imessageHelperLive(state.serverInfo));
   // The server's poster route serves Mac (iMessage/SMS) attachments only; RCS has none.
   const videoPostersSupported = useSessionStore(
     (state) => state.serverInfo?.supports_video_poster === true,

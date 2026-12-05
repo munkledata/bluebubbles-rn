@@ -12,6 +12,7 @@ import {
   type RcsCapabilitySource,
 } from './send/rcsAttemptCapability';
 import { pinSendTransport } from './send/sendTransport';
+import { imessageExtendedLive } from '@core/models/serverInfo';
 
 /**
  * Refusals that prove the server sent nothing: the route's own pre-dispatch checks, plus the shared
@@ -56,7 +57,7 @@ let activeGroupCreate = false;
 
 /**
  * FP-006: create one iMessage group with its first message through the server's
- * `supports_imessage_group_create` route, with one HTTP attempt. Nothing is written locally here:
+ * extended group-create route, with one HTTP attempt. Nothing is written locally here:
  * the caller fetches the new chat through the ordinary single-chat sync afterwards.
  */
 export async function createExactIMessageGroup(
@@ -96,7 +97,7 @@ export async function createExactIMessageGroup(
       return { status: 'rejected' };
     }
     const capabilityGuard = sendCapabilityCommitGuard(transport.admissionGuard, capabilitySource);
-    if (capability.serverInfo?.supports_imessage_group_create !== true) {
+    if (!imessageExtendedLive(capability.serverInfo)) {
       return { status: 'rejected' };
     }
     try {

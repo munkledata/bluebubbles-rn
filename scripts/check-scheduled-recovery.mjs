@@ -49,7 +49,7 @@ const REVIEWED_SCHEDULED_SYNTAX_HASHES = new Map([
   ],
   [
     `${BACKGROUND_SYNC_PATH}#executeBackgroundSyncTask`,
-    'a28df95a6b753a3400debbacf3d20fc79c47286394a597be9982e21543a15343',
+    '6adacf358cacf7df8983f52d982111a073f60adf93016f4594d13069617127fc',
   ],
   [
     `${CHAT_CATCHUP_PATH}#useChatScheduledCatchup`,
@@ -1446,7 +1446,7 @@ export function scheduledHandoffSourceErrors(source) {
     !isExactThrowGuard(
       replyCapabilityStatement,
       sourceFile,
-      '!restoredReply&&(capability.serverInfo?.supports_imessage_replies!==true||authorizedTarget.partIndex!==0)',
+      '!restoredReply&&(!imessageHelperLive(capability.serverInfo)||authorizedTarget.partIndex!==0)',
       'Error',
       'This server cannot send iMessage replies.',
     ) ||
@@ -1499,7 +1499,7 @@ export function scheduledHandoffSourceErrors(source) {
       plainRouteStatement,
       sourceFile,
       `const useIMessagePlainText =
-        provenPlainTextChat && capability.serverInfo?.supports_imessage_plain_text === true;`,
+        provenPlainTextChat && imessageHelperLive(capability.serverInfo);`,
     ) ||
     callsNamed(declaration.body, new Set(['requireIMessagePlainTextRequest'])).length !== 1 ||
     !hasExactCompactText(

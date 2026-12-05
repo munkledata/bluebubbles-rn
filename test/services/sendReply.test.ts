@@ -61,7 +61,10 @@ async function seedReplyTarget(
 
 const replyCapability = (enabled: boolean) =>
   fixedRcsCapabilitySource(
-    ServerInfo.parse({ version: '2.0.0', supports_imessage_replies: enabled }),
+    ServerInfo.parse({
+      version: '2.0.0',
+      capabilities: { imessage: { helper: enabled, files: false, extended: false } },
+    }),
   );
 
 const one = (raw: Database.Database, sql: string, ...params: unknown[]) =>

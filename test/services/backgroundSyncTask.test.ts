@@ -413,7 +413,7 @@ describe('the Expo background task adapter', () => {
       rcs: true,
       supports_rcs_epoch_qualified_ids: true,
       rcs_provider_epoch: providerEpoch,
-      supports_imessage_plain_text: true,
+      capabilities: { imessage: { helper: true, files: false, extended: false } },
     };
     let scopeCurrent = true;
     const scope = { generation: 9, isCurrent: () => scopeCurrent };
@@ -498,10 +498,10 @@ describe('the Expo background task adapter', () => {
     expect(plainTextAvailable?.('iMessage;+;group')).toBe(false);
     expect(plainTextAvailable?.('iMessage;-;')).toBe(false);
     expect(plainTextAvailable?.(`RCS;-;g1.${providerEpoch}.YQ`)).toBe(false);
-    serverInfo.supports_imessage_plain_text = false;
+    serverInfo.capabilities.imessage.helper = false;
     expect(plainTextAvailable?.()).toBe(false);
     expect(plainTextAvailable?.('iMessage;-;fixture')).toBe(false);
-    serverInfo.supports_imessage_plain_text = true;
+    serverInfo.capabilities.imessage.helper = true;
     scopeCurrent = false;
     expect(plainTextAvailable?.()).toBe(false);
     expect(plainTextAvailable?.('iMessage;-;fixture')).toBe(false);

@@ -36,7 +36,10 @@ function seedChat(raw: Database.Database, chatGuid: string, services: string[]):
 
 function capability(enabled = true) {
   return fixedRcsCapabilitySource(
-    ServerInfo.parse({ version: 'test', supports_imessage_subject: enabled }),
+    ServerInfo.parse({
+      version: 'test',
+      capabilities: { imessage: { helper: false, files: false, extended: enabled } },
+    }),
   );
 }
 

@@ -12,7 +12,7 @@ export async function createAppleFaceTimeLink(
 ): Promise<FaceTimeLinkCreationResult | null> {
   return runCapabilityGatedAccountAction(
     accountLease,
-    'supports_facetime_link_creation',
+    (info) => info?.supports_facetime_link_creation === true,
     (lease, capability) =>
       createExactFaceTimeLink(accountHttp(lease), () => lease.isCurrent(), capability),
   );

@@ -18,6 +18,7 @@ import {
 } from './send/rcsAttemptCapability';
 import { generateTempGuid } from './send/sendService';
 import { pinSendTransport } from './send/sendTransport';
+import { imessageExtendedLive, imessageHelperLive } from '@core/models/serverInfo';
 
 const DEFINITE_GROUP_RENAME_FAILURES = new Set([
   'imessage_group_rename_invalid_target',
@@ -142,7 +143,7 @@ export async function renameExactIMessageGroup(
     }
 
     const capabilityGuard = sendCapabilityCommitGuard(transport.admissionGuard, capabilitySource);
-    if (capability.serverInfo?.supports_imessage_group_rename !== true) {
+    if (!imessageHelperLive(capability.serverInfo)) {
       return { status: 'rejected' };
     }
 
@@ -198,7 +199,7 @@ export async function renameExactIMessageGroup(
 }
 
 /**
- * Remove one proven existing iMessage group's name (FP-006 `supports_imessage_group_name_clear`)
+ * Remove one proven existing iMessage group's name (extended iMessage commands)
  * with one stable idempotency key and one HTTP attempt. It shares the rename claim, so a rename
  * and a removal for the same group never overlap. No local chat title is changed: sync remains
  * the authority for Apple Messages' group name.
@@ -230,7 +231,7 @@ export async function clearExactIMessageGroupName(
     }
 
     const capabilityGuard = sendCapabilityCommitGuard(transport.admissionGuard, capabilitySource);
-    if (capability.serverInfo?.supports_imessage_group_name_clear !== true) {
+    if (!imessageExtendedLive(capability.serverInfo)) {
       return { status: 'rejected' };
     }
 

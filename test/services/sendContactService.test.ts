@@ -63,7 +63,7 @@ function fakeHttp(impl: (path: string, json: unknown) => Promise<unknown>): {
         supports_rcs_epoch_qualified_ids: true,
         rcs_provider_epoch: RCS_PROVIDER_EPOCH,
         supports_message_part_topology: true,
-        supports_send_contact: true,
+        capabilities: { imessage: { helper: false, files: true, extended: false } },
       }),
     post: (path: string, _schema: unknown, opts: { json?: unknown }) => {
       last = { path, json: opts?.json };
@@ -152,7 +152,12 @@ describe('sendContactMessage', () => {
       { chatGuid, contact: { firstName: 'Craig', lastName: 'Federighi' } },
       1_000,
       undefined,
-      fixedRcsCapabilitySource(ServerInfo.parse({ version: '2.0.0', supports_send_contact: true })),
+      fixedRcsCapabilitySource(
+        ServerInfo.parse({
+          version: '2.0.0',
+          capabilities: { imessage: { helper: false, files: true, extended: false } },
+        }),
+      ),
     );
 
     expect(cap.last()).toMatchObject({
@@ -189,7 +194,10 @@ describe('sendContactMessage', () => {
           1_000,
           undefined,
           fixedRcsCapabilitySource(
-            ServerInfo.parse({ version: '2.0.0', supports_send_contact: true }),
+            ServerInfo.parse({
+              version: '2.0.0',
+              capabilities: { imessage: { helper: false, files: true, extended: false } },
+            }),
           ),
         ),
       ).rejects.toThrow('proven existing one-to-one iMessage chat');
@@ -220,7 +228,12 @@ describe('sendContactMessage', () => {
       { chatGuid, contact: { firstName: 'Craig' } },
       1_000,
       undefined,
-      fixedRcsCapabilitySource(ServerInfo.parse({ version: '2.0.0', supports_send_contact: true })),
+      fixedRcsCapabilitySource(
+        ServerInfo.parse({
+          version: '2.0.0',
+          capabilities: { imessage: { helper: false, files: true, extended: false } },
+        }),
+      ),
     );
 
     expect(one(raw, 'SELECT error AS code, error_message AS detail FROM messages')).toMatchObject({
@@ -255,7 +268,7 @@ describe('sendContactMessage', () => {
           version: '2.0.0',
           private_api: false,
           ...RCS_CAPABILITY_FIELDS,
-          supports_send_contact: false,
+          capabilities: { imessage: { helper: false, files: false, extended: false } },
         }),
       ),
     );

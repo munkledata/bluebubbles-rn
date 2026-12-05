@@ -1660,7 +1660,10 @@ describe('saved-session boot and connect — correlated SecureStore state', () =
     expect(captureRealtimeDeliveryLease).toHaveBeenCalledTimes(2);
 
     await forget();
-    const accountBInfo = { server_version: 'B-2.0', supports_send_contact: true };
+    const accountBInfo = {
+      server_version: 'B-2.0',
+      capabilities: { imessage: { helper: false, files: true, extended: false } },
+    };
     connectToServer.mockResolvedValue({ ok: true, serverInfo: accountBInfo });
     await connect('https://new.example', 'new-secret');
     expect(useSessionStore.getState()).toMatchObject({
@@ -1669,7 +1672,10 @@ describe('saved-session boot and connect — correlated SecureStore state', () =
       serverInfo: accountBInfo,
     });
 
-    resolveOldInfo({ server_version: 'A-1.0', supports_send_contact: false });
+    resolveOldInfo({
+      server_version: 'A-1.0',
+      capabilities: { imessage: { helper: false, files: false, extended: false } },
+    });
     await Promise.resolve();
     await Promise.resolve();
 

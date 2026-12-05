@@ -1079,25 +1079,12 @@ describe('ChatScreen — long-press → SelectedMessage mapping', () => {
 
 describe('ChatScreen — FP-006 part 1 offers only what it can send', () => {
   const RESTORED_GROUP = 'any;+;chat-restored';
-  /** Every FP-006 switch a server can advertise, as the owner's single server switch may. */
+  /** The extended commands on, which the server only reports while the helper is connected. */
   const EVERY_RESTORED_FLAG = {
-    supports_imessage_group_reactions: true,
-    supports_imessage_emoji_reactions: true,
-    supports_imessage_part_reactions: true,
-    supports_imessage_group_replies: true,
-    supports_imessage_part_replies: true,
-    supports_imessage_group_edit: true,
-    supports_imessage_group_unsend: true,
-    supports_imessage_group_effects: true,
-    supports_imessage_group_read_state: true,
-    supports_imessage_group_contact: true,
-    supports_imessage_group_location: true,
-    supports_imessage_attachments_v2: true,
-    supports_imessage_group_attachment_upload: true,
-    supports_imessage_subject: true,
+    capabilities: { imessage: { helper: true, files: false, extended: true } },
   };
 
-  it('in a group with every restored flag on, offers tapbacks, Reply, Edit, Unsend and effects but no other restored action', async () => {
+  it('in a group with the extended commands on, offers tapbacks, Reply, Edit, Unsend and effects but no other restored action', async () => {
     mockGuid = RESTORED_GROUP;
     useSessionStore.setState({
       serverInfo: { version: 'test', ...EVERY_RESTORED_FLAG } as any,
@@ -1182,13 +1169,13 @@ describe('ChatScreen — RCS reaction routing', () => {
 });
 
 describe('ChatScreen — send routing', () => {
-  it('offers only a single JPEG/PNG upload in a proven existing iMessage DM', async () => {
+  it('offers file, caption, contact and voice sends in a proven existing iMessage DM', async () => {
     mockGuid = 'any;-;+15551234567';
     useSessionStore.setState({
       serverInfo: {
         version: 'test',
         private_api: false,
-        supports_imessage_attachment_upload: true,
+        capabilities: { imessage: { helper: true, files: true, extended: false } },
       } as any,
     });
     useChatHeaderMock.mockReturnValue({
@@ -1205,10 +1192,9 @@ describe('ChatScreen — send routing', () => {
     expect(mockCaptured.composer).toEqual(
       expect.objectContaining({
         onSendAttachments: expect.any(Function),
-        onSendTextAttachment: undefined,
-        onPickContact: undefined,
-        onStartVoice: undefined,
-        onTyping: undefined,
+        onSendTextAttachment: expect.any(Function),
+        onPickContact: expect.any(Function),
+        onStartVoice: expect.any(Function),
         onSendMention: undefined,
         mentionParticipants: [],
       }),
@@ -1237,8 +1223,7 @@ describe('ChatScreen — send routing', () => {
     useSessionStore.setState({
       serverInfo: {
         version: 'test',
-        supports_imessage_attachment_upload: true,
-        supports_imessage_pdf_attachment_upload: true,
+        capabilities: { imessage: { helper: false, files: true, extended: false } },
       } as any,
     });
     useChatHeaderMock.mockReturnValue({
@@ -1275,10 +1260,8 @@ describe('ChatScreen — send routing', () => {
     useSessionStore.setState({
       serverInfo: {
         version: 'test',
-        supports_imessage_attachment_upload: true,
-        supports_imessage_pdf_attachment_upload: true,
-        supports_imessage_attachment_caption_upload: true,
         supports_imessage_text_with_attachment: false,
+        capabilities: { imessage: { helper: false, files: true, extended: false } },
       } as any,
     });
     useChatHeaderMock.mockReturnValue({
@@ -1317,10 +1300,8 @@ describe('ChatScreen — send routing', () => {
     useSessionStore.setState({
       serverInfo: {
         version: 'test',
-        supports_imessage_attachment_upload: true,
-        supports_imessage_pdf_attachment_upload: true,
-        supports_imessage_attachment_caption_upload: true,
         supports_imessage_text_with_attachment: false,
+        capabilities: { imessage: { helper: false, files: true, extended: false } },
       } as any,
     });
     useChatHeaderMock.mockReturnValue({
@@ -1348,36 +1329,14 @@ describe('ChatScreen — send routing', () => {
     expect(sendTextAttachment).not.toHaveBeenCalled();
   });
 
-  it('does not expose caption send for image-only support or an unproven chat', async () => {
+  it('does not expose caption send for an unproven chat', async () => {
     mockGuid = 'any;-;+15551234567';
     useSessionStore.setState({
       serverInfo: {
         version: 'test',
-        supports_imessage_attachment_upload: true,
         supports_imessage_text_with_attachment: true,
+        capabilities: { imessage: { helper: true, files: true, extended: false } },
       } as any,
-    });
-    useChatHeaderMock.mockReturnValue({
-      data: {
-        id: 2,
-        guid: mockGuid,
-        style: 45,
-        participantCount: 1,
-        handleServices: 'iMessage',
-      },
-      error: null,
-    });
-    const view = await renderWithTheme(<ChatScreen />);
-    expect(mockCaptured.composer!.onSendTextAttachment).toBeUndefined();
-
-    await act(async () => {
-      useSessionStore.setState({
-        serverInfo: {
-          version: 'test',
-          supports_imessage_attachment_upload: true,
-          supports_imessage_attachment_caption_upload: true,
-        } as any,
-      });
     });
     useChatHeaderMock.mockReturnValue({
       data: {
@@ -1389,14 +1348,17 @@ describe('ChatScreen — send routing', () => {
       },
       error: null,
     });
-    await act(async () => view.rerender(<ChatScreen />));
+    await renderWithTheme(<ChatScreen />);
     expect(mockCaptured.composer!.onSendTextAttachment).toBeUndefined();
   });
 
   it('does not expose the image tray for an SMS handle or a stale previous-chat header', async () => {
     mockGuid = 'any;-;+15551234567';
     useSessionStore.setState({
-      serverInfo: { version: 'test', supports_imessage_attachment_upload: true } as any,
+      serverInfo: {
+        version: 'test',
+        capabilities: { imessage: { helper: false, files: true, extended: false } },
+      } as any,
     });
     useChatHeaderMock.mockReturnValue({
       data: {
@@ -1437,12 +1399,7 @@ describe('ChatScreen — send routing', () => {
         rcs: true,
         supports_rcs_epoch_qualified_ids: true,
         rcs_provider_epoch: RCS_PROVIDER_EPOCH,
-        supports_imessage_attachment_upload: true,
-        supports_imessage_reactions: true,
-        supports_imessage_replies: true,
-        supports_imessage_typing: true,
-        supports_imessage_voice_upload: true,
-        supports_send_contact: true,
+        capabilities: { imessage: { helper: true, files: true, extended: false } },
       } as any,
     });
     useChatHeaderMock.mockReturnValue({
@@ -1609,7 +1566,11 @@ describe('ChatScreen — send routing', () => {
 
   it('offers Forward in an iMessage chat while New Message can start a chat', async () => {
     useSessionStore.setState({
-      serverInfo: { version: 'test', private_api: false, supports_imessage_new_chat: true } as any,
+      serverInfo: {
+        version: 'test',
+        private_api: false,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      } as any,
     });
     await renderWithTheme(<ChatScreen />);
 
@@ -1621,7 +1582,7 @@ describe('ChatScreen — send routing', () => {
         serverInfo: {
           version: 'test',
           private_api: false,
-          supports_imessage_new_chat: false,
+          capabilities: { imessage: { helper: false, files: false, extended: false } },
         } as any,
       });
     });
@@ -1629,7 +1590,9 @@ describe('ChatScreen — send routing', () => {
   });
 
   it('preserves supported RCS reaction, attachment, contact, typing, and voice controls', async () => {
-    configureRcsChat({ supports_send_contact: false });
+    configureRcsChat({
+      capabilities: { imessage: { helper: false, files: false, extended: false } },
+    });
     await renderWithTheme(<ChatScreen />);
 
     expect(mockCaptured.composer).toEqual(
@@ -1665,7 +1628,10 @@ describe('ChatScreen — send routing', () => {
 
   it('offers Send Contact for iMessage only with the live capability and an exact DM', async () => {
     useSessionStore.setState({
-      serverInfo: { version: 'test', supports_send_contact: true } as any,
+      serverInfo: {
+        version: 'test',
+        capabilities: { imessage: { helper: false, files: true, extended: false } },
+      } as any,
     });
     useChatHeaderMock.mockReturnValue({
       data: { id: 1, guid: GUID, style: 45, participantCount: 1, handleServices: 'iMessage' },
@@ -1696,7 +1662,10 @@ describe('ChatScreen — send routing', () => {
       status: 'connected',
       origin: 'https://location.test',
       password: 'synthetic-location-credential',
-      serverInfo: { version: 'test', supports_imessage_location: true } as any,
+      serverInfo: {
+        version: 'test',
+        capabilities: { imessage: { helper: false, files: true, extended: false } },
+      } as any,
     });
     useChatHeaderMock.mockReturnValue({
       data: { id: 1, guid: GUID, style: 45, participantCount: 1, handleServices: 'iMessage' },
@@ -1919,7 +1888,10 @@ describe('ChatScreen — send routing', () => {
 
   it('offers iMessage typing only for a proven chat with its separate live capability', async () => {
     useSessionStore.setState({
-      serverInfo: { version: 'test', supports_imessage_typing: true } as any,
+      serverInfo: {
+        version: 'test',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      } as any,
     });
     useChatHeaderMock.mockReturnValue({
       data: { id: 1, guid: GUID, style: 45, participantCount: 1, handleServices: 'iMessage' },
@@ -1944,7 +1916,10 @@ describe('ChatScreen — send routing', () => {
   });
 
   it('cancels a reply permanently when its capability is revoked', async () => {
-    const enabled = { version: 'test', supports_imessage_replies: true } as any;
+    const enabled = {
+      version: 'test',
+      capabilities: { imessage: { helper: true, files: false, extended: false } },
+    } as any;
     useSessionStore.setState({ serverInfo: enabled });
     useChatHeaderMock.mockReturnValue({
       data: { id: 1, guid: GUID, style: 45, participantCount: 1, handleServices: 'iMessage' },
@@ -1983,7 +1958,10 @@ describe('ChatScreen — send routing', () => {
     });
     const enableReplies = (): void => {
       useSessionStore.setState({
-        serverInfo: { version: 'test', supports_imessage_replies: true } as any,
+        serverInfo: {
+          version: 'test',
+          capabilities: { imessage: { helper: true, files: false, extended: false } },
+        } as any,
       });
       useChatHeaderMock.mockReturnValue({
         data: { id: 1, guid: GUID, style: 45, participantCount: 1, handleServices: 'iMessage' },
@@ -2050,7 +2028,10 @@ describe('ChatScreen — send routing', () => {
 
   it('cancels editing when the target disappears even if the row returns', async () => {
     useSessionStore.setState({
-      serverInfo: { version: 'test', supports_imessage_edit: true } as any,
+      serverInfo: {
+        version: 'test',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      } as any,
     });
     useChatHeaderMock.mockReturnValue({
       data: { id: 1, guid: GUID, style: 45, participantCount: 1, handleServices: 'iMessage' },
@@ -2088,7 +2069,10 @@ describe('ChatScreen — send routing', () => {
     // Search, the unread chip and thread jumps load a window of +-150 messages around their
     // target; a newer message being edited can fall outside it while it still exists.
     useSessionStore.setState({
-      serverInfo: { version: 'test', supports_imessage_edit: true } as any,
+      serverInfo: {
+        version: 'test',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      } as any,
     });
     useChatHeaderMock.mockReturnValue({
       data: { id: 1, guid: GUID, style: 45, participantCount: 1, handleServices: 'iMessage' },
@@ -2133,7 +2117,10 @@ describe('ChatScreen — send routing', () => {
 
   it('offers the voice recorder only with the separate iMessage voice capability', async () => {
     useSessionStore.setState({
-      serverInfo: { version: 'test', supports_imessage_voice_upload: true } as any,
+      serverInfo: {
+        version: 'test',
+        capabilities: { imessage: { helper: false, files: true, extended: false } },
+      } as any,
     });
     useChatHeaderMock.mockReturnValue({
       data: { id: 1, guid: GUID, style: 45, participantCount: 1, handleServices: 'iMessage' },
@@ -2152,7 +2139,10 @@ describe('ChatScreen — send routing', () => {
     expect(screen.queryByTestId('voice-recorder')).toBeNull();
     await act(async () => {
       useSessionStore.setState({
-        serverInfo: { version: 'test', supports_imessage_voice_upload: true } as any,
+        serverInfo: {
+          version: 'test',
+          capabilities: { imessage: { helper: false, files: true, extended: false } },
+        } as any,
       });
     });
     expect(mockCaptured.composer?.onStartVoice).toEqual(expect.any(Function));
@@ -2174,7 +2164,10 @@ describe('ChatScreen — send routing', () => {
 
   it('exposes the narrow effect action only for a proven exact one-to-one iMessage chat', async () => {
     useSessionStore.setState({
-      serverInfo: { version: 'test', supports_imessage_effects: true } as any,
+      serverInfo: {
+        version: 'test',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      } as any,
     });
     useChatHeaderMock.mockReturnValue({
       data: {
@@ -2227,7 +2220,10 @@ describe('ChatScreen — send routing', () => {
 
   it('exposes formatted text for a proven style-45 multi-alias iMessage chat', async () => {
     useSessionStore.setState({
-      serverInfo: { version: 'test', supports_imessage_formatted_messages: true } as any,
+      serverInfo: {
+        version: 'test',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      } as any,
     });
     useChatHeaderMock.mockReturnValue({
       data: {
@@ -2264,7 +2260,10 @@ describe('ChatScreen — send routing', () => {
     ['off', false],
   ])('wires the subject line to sendSubject only with the switch %s', async (_label, on) => {
     useSessionStore.setState({
-      serverInfo: { version: 'test', supports_imessage_subject: on } as any,
+      serverInfo: {
+        version: 'test',
+        capabilities: { imessage: { helper: false, files: false, extended: on } },
+      } as any,
     });
     useChatHeaderMock.mockReturnValue({
       data: { id: 1, guid: GUID, style: 45, participantCount: 1, handleServices: 'iMessage' },
@@ -2288,7 +2287,10 @@ describe('ChatScreen — send routing', () => {
   it('exposes exact group participants for the narrow mention action and rejects an ambiguous roster', async () => {
     mockGuid = 'iMessage;+;mention-group';
     useSessionStore.setState({
-      serverInfo: { version: 'test', supports_imessage_mentions: true } as any,
+      serverInfo: {
+        version: 'test',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      } as any,
     });
     useChatHeaderMock.mockReturnValue({
       data: {
@@ -2343,7 +2345,10 @@ describe('ChatScreen — send routing', () => {
 
   it('retains effect text after definite refusal and consumes it after outcome-unknown', async () => {
     useSessionStore.setState({
-      serverInfo: { version: 'test', supports_imessage_effects: true } as any,
+      serverInfo: {
+        version: 'test',
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      } as any,
     });
     useChatHeaderMock.mockReturnValue({
       data: { id: 1, guid: GUID, style: 45, participantCount: 1, handleServices: 'iMessage' },

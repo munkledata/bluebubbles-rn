@@ -446,7 +446,11 @@ describe('ConversationListScreen — navigation & actions', () => {
 
   it('shows new-message when iMessage new-chat is available without RCS', async () => {
     useSessionStore.setState({
-      serverInfo: { version: 'test', rcs: false, supports_imessage_new_chat: true } as any,
+      serverInfo: {
+        version: 'test',
+        rcs: false,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
+      } as any,
     });
     setChats({ data: [makeRow({ guid: 'l1' })] });
     await renderWithTheme(<ConversationListScreen />);

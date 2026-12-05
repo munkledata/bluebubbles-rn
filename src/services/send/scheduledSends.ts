@@ -5,6 +5,7 @@ import { ApiError } from '@core/api/errors';
 import {
   isSupportedImessageAttachmentType,
   MAX_IMESSAGE_SCHEDULED_ATTACHMENT_BYTES,
+  imessageFilesLive,
 } from '@core/models/serverInfo';
 import { getDatabase } from '@db/database';
 import {
@@ -69,10 +70,7 @@ export function scheduleAttachment(
     if (isRcsChatGuid(snapshot.chatGuid)) {
       throw new Error('Scheduled attachments are available only in iMessage conversations.');
     }
-    if (
-      capability?.serverInfo?.supports_imessage_scheduled_attachment !== true ||
-      !capability.isCurrent()
-    ) {
+    if (!capability || !imessageFilesLive(capability.serverInfo) || !capability.isCurrent()) {
       throw new Error('Scheduled iMessage attachments are unavailable on this server.');
     }
     const file = snapshot.attachment;

@@ -7,6 +7,7 @@ import {
   MAX_SEND_ATTACHMENT_TEXT_BYTES,
   MAX_IMESSAGE_SCHEDULED_ATTACHMENT_BYTES,
   isSupportedImessageAttachmentType,
+  imessageFilesLive,
 } from '@core/models/serverInfo';
 import {
   asRecurrence,
@@ -373,13 +374,7 @@ export async function scheduleAttachmentMessage(
   const capability = capabilitySource?.serverInfo;
   const current = sendCapabilityCommitGuard(() => accountScope.isCurrent(), capabilitySource);
   if (!current()) throw new ScheduledSessionChangedError();
-  if (
-    capability?.supports_imessage_scheduled_attachment !== true ||
-    capability.supports_imessage_attachment_upload !== true ||
-    (args.mimeType === 'application/pdf' &&
-      capability.supports_imessage_pdf_attachment_upload !== true) ||
-    (args.text.length > 0 && capability.supports_imessage_attachment_caption_upload !== true)
-  ) {
+  if (!imessageFilesLive(capability)) {
     throw new Error('Scheduled iMessage attachments are unavailable on this server.');
   }
   const byteSize = decodedBase64Size(args.attachmentData);

@@ -12,6 +12,7 @@ import {
 import { handleSendFailure, reconcileSendOutcome } from './sendOutcome';
 import { generateTempGuid } from './sendService';
 import { pinSendTransport } from './sendTransport';
+import { imessageFilesLive } from '@core/models/serverInfo';
 
 /** Structured contact fields the client sends; the SERVER assembles the vCard from these. */
 export interface ContactCard {
@@ -92,7 +93,7 @@ export async function sendContactMessage(
   const capabilityGuard = sendCapabilityCommitGuard(transport.admissionGuard, capabilitySource);
   if (
     (rcsChat && capability.serverInfo?.rcs !== true) ||
-    (!rcsChat && capability.serverInfo?.supports_send_contact !== true)
+    (!rcsChat && !imessageFilesLive(capability.serverInfo))
   ) {
     throw new Error('This server cannot send a contact card for this chat service.');
   }

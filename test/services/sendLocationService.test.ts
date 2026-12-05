@@ -29,7 +29,11 @@ function fakeHttp(impl: (path: string, json: unknown) => Promise<unknown>): {
   const requests: Array<{ path: string; json: unknown }> = [];
   let http!: HttpClient;
   http = {
-    get: () => Promise.resolve({ version: 'test', supports_imessage_location: true }),
+    get: () =>
+      Promise.resolve({
+        version: 'test',
+        capabilities: { imessage: { helper: false, files: true, extended: false } },
+      }),
     post: (path: string, _schema: unknown, options: { json?: unknown }) => {
       requests.push({ path, json: options.json });
       return impl(path, options.json);
@@ -50,7 +54,10 @@ async function seedProvenImessageChat(db: ReadDb, guid = 'any;-;+15551234567') {
 
 const capability = () =>
   fixedRcsCapabilitySource(
-    ServerInfo.parse({ version: '2.0.0', supports_imessage_location: true }),
+    ServerInfo.parse({
+      version: '2.0.0',
+      capabilities: { imessage: { helper: false, files: true, extended: false } },
+    }),
   );
 
 function one(raw: Database.Database, sql: string): Record<string, unknown> {

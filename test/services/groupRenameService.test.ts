@@ -27,7 +27,10 @@ function seedGroup(raw: Database.Database): void {
 
 function capability(enabled = true) {
   return fixedRcsCapabilitySource(
-    ServerInfo.parse({ version: 'test', supports_imessage_group_rename: enabled }),
+    ServerInfo.parse({
+      version: 'test',
+      capabilities: { imessage: { helper: enabled, files: false, extended: false } },
+    }),
   );
 }
 
@@ -221,7 +224,7 @@ describe('renameExactIMessageGroup', () => {
       revision: 1,
       serverInfo: ServerInfo.parse({
         version: 'test',
-        supports_imessage_group_rename: true,
+        capabilities: { imessage: { helper: true, files: false, extended: false } },
       }),
       isCurrent: () => current,
       publish: () => false,
@@ -289,9 +292,8 @@ describe('renameExactIMessageGroup', () => {
       fixedRcsCapabilitySource(
         ServerInfo.parse({
           version: 'test',
-          supports_imessage_group_rename: true,
-          // bbd reports every restored switch from its FP-006 gate, which also governs any;+;.
-          supports_imessage_group_reactions: open,
+          // The extended commands also govern any;+; groups.
+          capabilities: { imessage: { helper: true, files: false, extended: open } },
         }),
       );
 

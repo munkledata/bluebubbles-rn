@@ -79,6 +79,7 @@ import { PRESET_ORDER, PRESETS } from '@ui/theme/tokens';
 import { useScreenAccountLease } from '@ui/hooks/useScreenAccountLease';
 import { textInputAccentProps } from '@ui/theme/controlColors';
 import { restoredIMessageFeaturesLabel } from '@utils';
+import { imessageHelperLive } from '@core/models/serverInfo';
 
 /** Where auto-downloaded images are additionally saved (the picker in the DOWNLOADS section). */
 const AUTO_DOWNLOAD_DEST_OPTIONS: { value: AutoDownloadDestination; label: string }[] = [
@@ -879,7 +880,7 @@ export default function SettingsScreen(): React.JSX.Element {
               onPress={() => router.push('/change-server-address')}
             />
             <NavRow label="Server Health…" onPress={() => router.push('/server-health')} />
-            {visibleServerInfo?.supports_imessage_account_status === true && (
+            {imessageHelperLive(visibleServerInfo) && (
               <NavRow
                 label="iMessage Account…"
                 accessibilityLabel="View iMessage account"

@@ -130,7 +130,7 @@ export async function sendIMessageReactionMessage(
   commitGuard: DbCommitGuard,
   serverAuthorization: MessageTargetServerAuthorization | undefined,
   allowIMessageReaction: () => boolean,
-  /** Live server-info `supports_imessage_reaction_temp_guid`: send a one-time retry key. */
+  /** Send a one-time retry key. */
   retryKeySupported: () => boolean = () => false,
 ): Promise<{ guid: string }> {
   const parsed = parseReactionType(args.reaction);

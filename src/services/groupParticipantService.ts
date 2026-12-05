@@ -19,6 +19,7 @@ import {
 } from './send/rcsAttemptCapability';
 import { generateTempGuid } from './send/sendService';
 import { pinSendTransport } from './send/sendTransport';
+import { imessageHelperLive } from '@core/models/serverInfo';
 
 const MAX_IMESSAGE_GROUP_PARTICIPANTS = 64;
 const DEFINITE_GROUP_PARTICIPANT_ADD_FAILURES = new Set([
@@ -208,7 +209,7 @@ export async function addExactIMessageGroupParticipant(
     }
 
     const capabilityGuard = sendCapabilityCommitGuard(transport.admissionGuard, capabilitySource);
-    if (capability.serverInfo?.supports_imessage_group_participant_add !== true) {
+    if (!imessageHelperLive(capability.serverInfo)) {
       return { status: 'rejected' };
     }
 
@@ -307,7 +308,7 @@ export async function removeExactIMessageGroupParticipant(
     }
 
     const capabilityGuard = sendCapabilityCommitGuard(transport.admissionGuard, capabilitySource);
-    if (capability.serverInfo?.supports_imessage_group_participant_remove !== true) {
+    if (!imessageHelperLive(capability.serverInfo)) {
       return { status: 'rejected' };
     }
 
@@ -400,7 +401,7 @@ export async function leaveExactIMessageGroup(
     }
 
     const capabilityGuard = sendCapabilityCommitGuard(transport.admissionGuard, capabilitySource);
-    if (capability.serverInfo?.supports_imessage_group_leave !== true) {
+    if (!imessageHelperLive(capability.serverInfo)) {
       return { status: 'rejected' };
     }
 
