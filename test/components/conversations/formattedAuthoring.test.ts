@@ -42,3 +42,22 @@ describe('formatted-message authoring', () => {
     expect(toggleAuthoredStyle('👩🏽‍💻', [], { start: 0, end: 2 }, 'bold')).toBeNull();
   });
 });
+
+describe('authoredTextSegments', () => {
+  it('splits the draft into plain and styled pieces that add up to the text', () => {
+    const { authoredTextSegments } = jest.requireActual<
+      typeof import('@ui/conversations/formattedAuthoring')
+    >('@ui/conversations/formattedAuthoring');
+    const segments = authoredTextSegments('Hello big world', [
+      { start: 6, length: 3, styles: ['bold'] },
+    ]);
+    expect(segments).toEqual([
+      { start: 0, text: 'Hello ', styles: [] },
+      { start: 6, text: 'big', styles: ['bold'] },
+      { start: 9, text: ' world', styles: [] },
+    ]);
+    expect(authoredTextSegments('Hi', [{ start: 0, length: 9, styles: ['italic'] }])).toEqual([
+      { start: 0, text: 'Hi', styles: ['italic'] },
+    ]);
+  });
+});

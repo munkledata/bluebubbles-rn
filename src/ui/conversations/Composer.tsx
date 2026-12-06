@@ -12,6 +12,7 @@ import {
   TextInput,
   View,
   type TextInputInstance,
+  type TextStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { attachPasteListener } from '@/services/paste';
@@ -49,6 +50,7 @@ import {
   type MentionQuery,
 } from './mentionAuthoring';
 import {
+  authoredTextSegments,
   formattingForTrimmedText,
   reconcileAuthoredFormatting,
   selectionHasStyle,
@@ -194,6 +196,23 @@ interface ComposerProps {
   onRemovalStateChange?: (state: ComposerRemovalState) => void;
   /** Reports which authored pieces obtained durable outgoing ownership. */
   onAdmissionApplied?: (result: ComposerAdmissionResult) => void;
+}
+
+function authoredSegmentStyle(styles: readonly IMessageTextStyle[]): TextStyle {
+  const underline = styles.includes('underline');
+  const strikethrough = styles.includes('strikethrough');
+  return {
+    fontWeight: styles.includes('bold') ? '700' : '400',
+    fontStyle: styles.includes('italic') ? 'italic' : 'normal',
+    textDecorationLine:
+      underline && strikethrough
+        ? 'underline line-through'
+        : underline
+          ? 'underline'
+          : strikethrough
+            ? 'line-through'
+            : 'none',
+  };
 }
 
 const FORMAT_BUTTON_COPY: Record<
@@ -834,13 +853,16 @@ export const Composer = React.memo(function Composer({
     pending.length === 0 &&
     mentions.length === 0 &&
     text.length > 0;
-  const hasFormatSelection = selection.start !== selection.end;
+  // With nothing selected a style button acts on the whole message.
+  const formatTarget: TextSelection =
+    selection.start !== selection.end ? selection : { start: 0, end: text.length };
   const toggleFormatting = (style: IMessageTextStyle): void => {
     if (!formattingControlsVisible || submissionPending || scheduleSaving) return;
+    const current = selectionRef.current;
     const next = toggleAuthoredStyle(
       currentTextRef.current,
       textFormattingRef.current,
-      selectionRef.current,
+      current.start !== current.end ? current : { start: 0, end: currentTextRef.current.length },
       style,
     );
     if (!next) {
@@ -1167,25 +1189,24 @@ export const Composer = React.memo(function Composer({
       {formattingControlsVisible ? (
         <View testID="formatting-toolbar" style={styles.formattingToolbar}>
           {IMESSAGE_TEXT_STYLES.map((style) => {
-            const selected = selectionHasStyle(textFormatting, selection, style);
+            const selected = selectionHasStyle(textFormatting, formatTarget, style);
             const copy = FORMAT_BUTTON_COPY[style];
             return (
               <Pressable
                 key={style}
                 testID={`format-${style}`}
                 onPress={() => toggleFormatting(style)}
-                disabled={!hasFormatSelection || submissionPending || scheduleSaving}
+                disabled={submissionPending || scheduleSaving}
                 accessibilityRole="button"
                 accessibilityLabel={copy.label}
                 accessibilityState={{
                   selected,
-                  disabled: !hasFormatSelection || submissionPending || scheduleSaving,
+                  disabled: submissionPending || scheduleSaving,
                 }}
                 style={[
                   styles.formatButton,
                   {
                     backgroundColor: selected ? theme.color.tint : theme.color.secondaryBackground,
-                    opacity: hasFormatSelection ? 1 : 0.45,
                   },
                 ]}
               >
@@ -1270,7 +1291,8 @@ export const Composer = React.memo(function Composer({
           // close after every send. A second send is still blocked by the submission guard.
           editable={active}
           multiline
-          value={text}
+          // Authored styles are shown in the field as styled spans; plain drafts stay on `value`.
+          {...(textFormatting.length > 0 ? {} : { value: text })}
           onChangeText={changeText}
           onSelectionChange={(event) => {
             selectionRef.current = event.nativeEvent.selection;
@@ -1297,7 +1319,15 @@ export const Composer = React.memo(function Composer({
               backgroundColor: theme.color.secondaryBackground,
             },
           ]}
-        />
+        >
+          {textFormatting.length > 0
+            ? authoredTextSegments(text, textFormatting).map((segment) => (
+                <Text key={segment.start} style={authoredSegmentStyle(segment.styles)}>
+                  {segment.text}
+                </Text>
+              ))
+            : null}
+        </TextInput>
         {scheduleAvailable ? (
           <Pressable
             onPress={pickSchedule}

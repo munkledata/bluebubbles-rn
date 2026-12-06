@@ -51,7 +51,6 @@ jest.mock('@ui', () => {
     useTheme: () => ({ color: { background: '#000000' } }),
     Screen: ({ children }: { children: React.ReactNode }) => R.createElement(View, null, children),
     ConversationHeader: () => null,
-    EdgeFade: () => null,
     ScreenEffectOverlay: () => null,
     TypingBubble: () => null,
     // Must be present even as a stub — a missing export renders as `undefined` and fails the

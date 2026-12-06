@@ -189,7 +189,6 @@ jest.mock('@ui', () => {
     Screen: ({ children }: { children: React.ReactNode }) => R.createElement(View, null, children),
     ConversationHeader: capture('header'),
     ChatSearchBar: capture('search'),
-    EdgeFade: () => null,
     ScreenEffectOverlay: () => null,
     TypingBubble: () => R.createElement(Text, null, 'typing…'),
     // Renders null here on purpose: its own behavior is covered by uploadStatusBar.test.tsx, and
@@ -2972,18 +2971,17 @@ describe('ChatScreen — wallpaper chrome flip', () => {
     expect(mockCaptured.composer!.onSend).toBe(firstSend);
   });
 
-  // The edge veils dissolve messages into the transparent header/composer zones of a wallpaper
-  // chat. They exist only with a wallpaper, never take touches, and hold the bar zones' heights.
-  it('adds the top and bottom edge fades only while a wallpaper shows', async () => {
+  // The top and bottom edge fades were removed; nothing may bring a veil back.
+  it('draws no gradient veil over the list, with or without a wallpaper', async () => {
     type Node = { props?: Record<string, unknown>; children?: unknown[] | null };
-    const veils = (tree: unknown): Record<string, unknown>[] => {
-      const found: Record<string, unknown>[] = [];
+    const veils = (tree: unknown): number => {
+      let found = 0;
       const walk = (node: unknown): void => {
         if (!node || typeof node !== 'object') return;
         if (Array.isArray(node)) return node.forEach(walk);
         const { props, children } = node as Node;
         const style = StyleSheet.flatten(props?.style as never) as Record<string, unknown> | null;
-        if (style?.experimental_backgroundImage) found.push({ ...style, ...props });
+        if (style?.experimental_backgroundImage) found += 1;
         children?.forEach(walk);
       };
       walk(tree);
@@ -2991,22 +2989,12 @@ describe('ChatScreen — wallpaper chrome flip', () => {
     };
 
     const plain = await renderWithTheme(<ChatScreen />);
-    expect(veils(plain.toJSON())).toHaveLength(0);
+    expect(veils(plain.toJSON())).toBe(0);
     await act(async () => plain.unmount());
 
     useChatBackgroundUriMock.mockReturnValue(PRIVATE_WALLPAPER_URI);
     const view = await renderWithTheme(<ChatScreen />);
-    const found = veils(view.toJSON());
-    expect(found).toHaveLength(2);
-    for (const veil of found) {
-      expect(veil.pointerEvents).toBe('none');
-      expect(veil.zIndex).toBe(1);
-      expect(veil.height).toEqual(expect.any(Number));
-    }
-    expect(found.map((veil) => ('top' in veil ? 'top' : 'bottom')).sort()).toEqual([
-      'bottom',
-      'top',
-    ]);
+    expect(veils(view.toJSON())).toBe(0);
   });
 
   it('removes the wallpaper on the next render after the mounted account lease is revoked', async () => {

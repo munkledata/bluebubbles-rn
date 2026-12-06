@@ -174,6 +174,33 @@ export function selectionHasStyle(
   return false;
 }
 
+export interface AuthoredTextSegment {
+  start: number;
+  text: string;
+  styles: readonly IMessageTextStyle[];
+}
+
+/** Split the draft into consecutive styled and plain pieces that together equal the text. */
+export function authoredTextSegments(
+  text: string,
+  ranges: readonly IMessageTextFormattingRange[],
+): AuthoredTextSegment[] {
+  const segments: AuthoredTextSegment[] = [];
+  let cursor = 0;
+  const ordered = [...ranges].sort((left, right) => left.start - right.start);
+  for (const range of ordered) {
+    const start = Math.max(cursor, Math.min(range.start, text.length));
+    const end = Math.min(text.length, range.start + range.length);
+    if (end <= start) continue;
+    if (start > cursor)
+      segments.push({ start: cursor, text: text.slice(cursor, start), styles: [] });
+    segments.push({ start, text: text.slice(start, end), styles: range.styles });
+    cursor = end;
+  }
+  if (cursor < text.length) segments.push({ start: cursor, text: text.slice(cursor), styles: [] });
+  return segments;
+}
+
 /** Shift/clamp authored ranges onto the exact trimmed body submitted by the composer. */
 export function formattingForTrimmedText(
   authoredText: string,

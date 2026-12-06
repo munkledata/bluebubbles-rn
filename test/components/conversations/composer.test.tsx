@@ -23,6 +23,8 @@
  *     return zero insets.
  */
 import React from 'react';
+import { StyleSheet } from 'react-native';
+import { within } from '@testing-library/react-native';
 import { renderWithTheme, screen, fireEvent, act, waitFor } from '../support/renderWithTheme';
 import type { PendingAttachment } from '@ui/conversations/AttachmentTray';
 import type { MessagePreview } from '@db/repositories';
@@ -136,6 +138,18 @@ afterEach(() => {
 
 function input() {
   return screen.getByPlaceholderText('iMessage');
+}
+
+/** The draft the field shows: `value` for plain text, styled spans once formatting exists. */
+function inputText(): string {
+  const field = input();
+  if (typeof field.props.value === 'string') return field.props.value;
+  const read = (node: unknown): string => {
+    if (typeof node === 'string') return node;
+    const children = (node as { children?: unknown[] } | null)?.children ?? [];
+    return children.map(read).join('');
+  };
+  return read(field);
 }
 
 function retainSchedulePress(): () => void {
@@ -631,6 +645,33 @@ describe('Composer — formatted messages', () => {
     await waitFor(() => expect(input().props.value).toBe(''));
   });
 
+  it('formats the whole message when nothing is selected, and shows the style in the field', async () => {
+    const onSendFormatted = jest.fn(() => true);
+    await renderWithTheme(<Composer onSend={jest.fn()} onSendFormatted={onSendFormatted} />);
+
+    await fireEvent.changeText(input(), 'Hello world');
+    const bold = await screen.findByLabelText('Bold');
+    expect(bold.props.accessibilityState.disabled).toBe(false);
+    await fireEvent.press(bold);
+
+    expect(screen.getByLabelText('Bold').props.accessibilityState.selected).toBe(true);
+    expect(input().props.value).toBeUndefined();
+    expect(inputText()).toBe('Hello world');
+    const span = within(input()).getByText('Hello world');
+    expect(StyleSheet.flatten(span.props.style)).toMatchObject({ fontWeight: '700' });
+
+    // A second tap removes it again and the field goes back to a plain value.
+    await fireEvent.press(screen.getByLabelText('Bold'));
+    expect(screen.getByLabelText('Bold').props.accessibilityState.selected).toBe(false);
+    expect(input().props.value).toBe('Hello world');
+
+    await fireEvent.press(screen.getByLabelText('Italic'));
+    await fireEvent.press(await screen.findByLabelText('Send message'));
+    expect(onSendFormatted).toHaveBeenCalledWith('Hello world', [
+      { start: 0, length: 11, styles: ['italic'] },
+    ]);
+  });
+
   it('says a reply goes out as plain text when the draft is formatted', async () => {
     useToastStore.setState({ current: null, queue: [] });
     const onSend = jest.fn(() => true);
@@ -684,7 +725,7 @@ describe('Composer — formatted messages', () => {
     await fireEvent.press(await screen.findByLabelText('Send message'));
     expect(onSend).toHaveBeenCalledWith('Hello world');
     expect(onSendFormatted).not.toHaveBeenCalled();
-    expect(input().props.value).toBe('Hello world');
+    expect(inputText()).toBe('Hello world');
 
     await view.rerender(<Composer onSend={onSend} onSendFormatted={onSendFormatted} />);
     await fireEvent.press(await screen.findByLabelText('Send message'));
@@ -768,7 +809,7 @@ describe('Composer — formatted messages', () => {
         onRemovalStateChange={onRemovalStateChange}
       />,
     );
-    await waitFor(() => expect(input().props.value).toBe('Hello world'));
+    await waitFor(() => expect(inputText()).toBe('Hello world'));
     await view.rerender(
       <Composer
         onSend={onSend}

@@ -71,7 +71,7 @@ interface MessageListProps {
   /** A chat background image is set → unbacked overlay text needs a legibility pill. */
   hasBackground?: boolean;
   /** Extra content padding when the list runs under a floating (wallpaper-mode) header, so the
-   *  resting scroll positions clear the bar + its edge fade. Also offsets the refresh spinner. */
+   *  resting scroll positions clear the bar. Also offsets the refresh spinner. */
   topInset?: number;
   /** Same, for the floating composer at the bottom. */
   bottomInset?: number;
@@ -150,8 +150,8 @@ function MessageListImpl({
     topInset || undefined,
   );
 
-  // Resting content clears the floating bars + their edge fades; scrolled content still travels
-  // through the padding zones (under the bars), which is what the fades are for. An anchored session
+  // Resting content clears the floating bars; scrolled content still travels
+  // through the padding zones (under the bars). An anchored session
   // (a search result) always shows the jump button, so the newest messages also clear it: a match
   // near the end of the chat could otherwise sit under the button.
   const anchored = onExitAnchor != null;
