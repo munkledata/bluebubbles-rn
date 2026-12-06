@@ -363,7 +363,6 @@ jest.mock('@/services/realtime/groupEventSideEffectSink', () => ({
 
 for (const moduleName of [
   '@/services/realtime/typingEventSink',
-  '@/services/realtime/faceTimeEventSink',
   '@/services/realtime/serverUrlEventSink',
   '@/services/realtime/rcsAlertEventSink',
 ]) {
@@ -372,7 +371,6 @@ for (const moduleName of [
     GroupEventSideEffectSink: class {},
     NotifyingEventSink: class {},
     TypingEventSink: class {},
-    FaceTimeEventSink: class {},
     ServerUrlEventSink: class {},
     RcsAlertEventSink: class {},
   }));

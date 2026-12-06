@@ -226,7 +226,7 @@ export default function SettingsScreen(): React.JSX.Element {
     theme: 'theme appearance oled dark gator custom presets colors',
     contacts: 'contacts sync names photos address book',
     general:
-      'general app lock biometric secure screen screenshot recording capture reminders backup find my location facetime link call audio video',
+      'general app lock biometric secure screen screenshot recording capture reminders backup find my location',
     messaging: 'messaging typing indicators read receipts rcs privacy',
     conversation:
       'conversation message view send with return enter delivery timestamps double tap love heart tapback reaction',
@@ -656,19 +656,6 @@ export default function SettingsScreen(): React.JSX.Element {
               chevron={false}
               onPress={() => router.push('/findmy')}
             />
-            {visibleOrigin &&
-            (visibleServerInfo?.supports_facetime_link_creation === true ||
-              visibleServerInfo?.supports_facetime_call_start === true) ? (
-              <NavRow
-                label="FaceTime"
-                color="label"
-                chevron={false}
-                onPress={() => {
-                  if (accountCurrent) router.push('/facetime');
-                }}
-                disabled={!accountCurrent}
-              />
-            ) : null}
           </SettingsSection>
         )}
 

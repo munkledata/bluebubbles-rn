@@ -2673,22 +2673,11 @@ describe('postNotification — failed send', () => {
   });
 });
 
-describe('postNotification — cancel / facetime-cancel', () => {
+describe('postNotification — cancel', () => {
   it('kind:cancel clears the chat notification by guid', async () => {
     await postNotification({ kind: 'cancel', chatGuid: 'chat-9' });
     expect(mockCancel).toHaveBeenCalledWith('gator-message-99');
     expect(mockCancel).toHaveBeenCalledWith('chat-9');
-    expect(mockDisplay).not.toHaveBeenCalled();
-  });
-
-  it('kind:facetime-cancel clears the ringing notification (ft-<uuid>)', async () => {
-    await postNotification({ kind: 'facetime-cancel', uuid: 'u1' });
-    expect(mockCancel).toHaveBeenCalledWith('gator-facetime-7f000000-0000-4000-8000-000000000001');
-    expect(mockDeleteFaceTimeRoute).toHaveBeenCalledWith(
-      '7f000000-0000-4000-8000-000000000001',
-      undefined,
-    );
-    expect(mockCancel).toHaveBeenCalledWith('ft-u1'); // legacy cleanup only
     expect(mockDisplay).not.toHaveBeenCalled();
   });
 });

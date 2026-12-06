@@ -19,8 +19,6 @@ jest.mock('@db/database', () => ({ getDatabase: () => ({ __db: true }) }));
 jest.mock('@/services/send/rcsAttemptCapability', () => ({
   captureSessionRcsCapabilityLease: () => ({
     serverInfo: {
-      supports_facetime_call_start: true,
-      supports_facetime_link_creation: true,
       capabilities: { imessage: { helper: true, files: false, extended: true } },
     },
     isCurrent: () => true,
@@ -38,19 +36,11 @@ jest.mock('@/services/groupParticipantService', () => ({
 jest.mock('@/services/remoteMessageDeleteService', () => ({
   remoteDeleteExactIMessage: (...args: unknown[]) => mockService(...args),
 }));
-jest.mock('@/services/facetimeCallService', () => ({
-  startExactFaceTimeCall: (...args: unknown[]) => mockService(...args),
-}));
-jest.mock('@/services/facetimeLinkService', () => ({
-  createExactFaceTimeLink: (...args: unknown[]) => mockService(...args),
-}));
 jest.mock('@/services/groupPhotoService', () => ({
   prepareExactIMessageGroupPhotoSet: (...args: unknown[]) => mockService(...args),
   removeExactIMessageGroupPhoto: (...args: unknown[]) => mockService(...args),
 }));
 
-import { createAppleFaceTimeLink } from '@/services/facetimeLinkUiService';
-import { startAppleFaceTimeCall } from '@/services/facetimeCallUiService';
 import {
   addAppleGroupParticipant,
   leaveAppleGroup,
@@ -72,8 +62,6 @@ const actions: Array<[string, (lease: RealtimeDeliveryLease) => Promise<unknown>
   ['remove a group participant', (lease) => removeAppleGroupParticipant({} as never, lease)],
   ['leave a group', (lease) => leaveAppleGroup({} as never, lease)],
   ['delete a message from the Mac', (lease) => deleteMessageFromMac({} as never, lease)],
-  ['start a FaceTime call', (lease) => startAppleFaceTimeCall({} as never, lease)],
-  ['create a FaceTime link', (lease) => createAppleFaceTimeLink(lease)],
   ['prepare a group photo', (lease) => prepareAppleGroupPhotoSet('iMessage;+;chat1', lease)],
   ['remove a group photo', (lease) => removeAppleGroupPhoto({} as never, lease)],
 ];

@@ -917,25 +917,6 @@ describe('SettingsScreen — navigation rows', () => {
     expect(mockPush.mock.calls).toEqual([['/storage-privacy'], ['/storage-privacy']]);
   });
 
-  it.each([{ supports_facetime_link_creation: true }, { supports_facetime_call_start: true }])(
-    'offers the FaceTime route for either exact narrow capability: %o',
-    async (capability) => {
-      await renderWithTheme(<SettingsScreen />);
-      expect(screen.queryByText('FaceTime')).toBeNull();
-
-      await act(async () => {
-        useSessionStore.setState({
-          origin: 'https://facetime-menu.test',
-          serverInfo: { version: 'test', ...capability },
-        });
-      });
-      await act(async () => {
-        fireEvent.press(screen.getByText('FaceTime'));
-      });
-      expect(mockPush).toHaveBeenCalledWith('/facetime');
-    },
-  );
-
   it('goes back from the header', async () => {
     await renderWithTheme(<SettingsScreen />);
     await act(async () => {

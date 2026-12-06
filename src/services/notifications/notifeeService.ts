@@ -2188,10 +2188,6 @@ async function postNotificationNow(
     await withdrawMessageNotificationNow(intent.chatGuid, intent.messageGuid, context, routeDb);
     return;
   }
-  if (intent.kind === 'facetime-cancel') {
-    await cancelFaceTimeNotificationNow(intent.uuid, context);
-    return;
-  }
   if (intent.kind === 'send-failure-cancel') {
     await cancelSendFailureNotificationNow(intent.messageGuid, context, routeDb);
     return;

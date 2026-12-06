@@ -15,4 +15,3 @@ export * as repairSnapshotApi from './endpoints/repairSnapshot';
 export * as messageStateApi from './endpoints/messageState';
 export * as deviceCredentialsApi from './endpoints/deviceCredentials';
 export * as urlPreviewsApi from './endpoints/urlPreviews';
-export * as facetimeApi from './endpoints/facetime';

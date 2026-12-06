@@ -176,9 +176,7 @@ the EAS profiles intentionally have no update-channel fields.
   screen uses the native Google Maps Android SDK for server-provided coordinates; Find My does not
   read the phone's own location. Google can receive those precise coordinates, the phone IP,
   displayed map region, device/request metadata, a Maps-specific identifier, Maps SDK crash
-  diagnostics, and map interactions. The embedded FaceTime web surface is retired; Settings still
-  offers one-shot FaceTime link creation and call starting when the connected server advertises
-  support, and explicit Find My system-map actions can contact external mapping services. Do not
+  diagnostics, and map interactions. FaceTime is removed. Explicit Find My system-map actions can contact external mapping services. Do not
   claim that no third party is involved.
 - **Current Location sharing:** In a supported one-to-one conversation, an explicit confirmed action
   can request one approximate or precise foreground fix and send it through the connected server.

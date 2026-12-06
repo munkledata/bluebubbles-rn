@@ -38,8 +38,6 @@ const MINIMAL_PAYLOAD: Record<ServerEventName, unknown> = {
   'participant-added': { chats: [] },
   'participant-removed': { chats: [] },
   'participant-left': { chats: [] },
-  'ft-call-status-changed': { uuid: 'tbl-ft-1', status_id: 6 },
-  'incoming-facetime': { uuid: 'tbl-ft-2', status_id: 4, address: '+15551234567' },
   'imessage-aliases-removed': { aliases: ['someone@example.com'] },
   'message-send-error': { tempGuid: 'tbl-temp-1', error: 'bridge failed' },
   'new-server': 'https://rotated.example.com',

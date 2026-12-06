@@ -53,8 +53,6 @@ const FIXTURES: Record<ServerEventName, unknown> = {
   'participant-added': { guid: 'codec-group-add', chats: [{ guid: 'codec-chat' }] },
   'participant-removed': { guid: 'codec-group-remove', chats: [{ guid: 'codec-chat' }] },
   'participant-left': { guid: 'codec-group-left', chats: [{ guid: 'codec-chat' }] },
-  'ft-call-status-changed': { uuid: 'codec-call', status_id: 6 },
-  'incoming-facetime': { uuid: 'codec-incoming', status_id: 4, address: '+15551234567' },
   'imessage-aliases-removed': { aliases: ['me@example.com'] },
   'message-send-error': { tempGuid: 'codec-outgoing', error: 22, retryable: true },
   'new-server': { server_address: 'https://rotated.example.com' },
@@ -824,20 +822,7 @@ describe('realtime validation prerequisites', () => {
     ).toBeNull();
   });
 
-  it('accepts legacy FaceTime field names and Gator FCM server_address', () => {
-    const facetime = normalizeRealtimeEvent('ft-call-status-changed', {
-      call_uuid: 'legacy-call',
-      call_status: 6,
-      is_sending_audio: true,
-    });
-    expect(facetime?.type).toBe('ft-call-status-changed');
-    if (facetime?.type === 'ft-call-status-changed') {
-      expect(facetime.payload).toMatchObject({
-        uuid: 'legacy-call',
-        status_id: 6,
-        is_audio: true,
-      });
-    }
+  it('accepts Gator FCM server_address', () => {
     expect(
       normalizeRealtimeEvent('new-server', {
         server_address: 'https://rotated.example.com',

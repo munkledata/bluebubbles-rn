@@ -45,8 +45,6 @@ export const SERVER_EVENTS = [
   'participant-added',
   'participant-removed',
   'participant-left',
-  'ft-call-status-changed',
-  'incoming-facetime',
   'imessage-aliases-removed',
   // Server forwards the helper's outgoing-send failure; surfaced as a message error in-app.
   'message-send-error',

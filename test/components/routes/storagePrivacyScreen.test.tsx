@@ -105,15 +105,6 @@ describe('StoragePrivacyScreen', () => {
     expect(
       screen.getByText(/external provider may receive the URL or precise coordinates/),
     ).toBeTruthy();
-    expect(
-      screen.getByText(/FaceTime actions appear only.*separately gated capability/),
-    ).toBeTruthy();
-    expect(
-      screen.getByText(
-        /Starting a call sends the address.*does not save that address on the phone/,
-      ),
-    ).toBeTruthy();
-    expect(screen.getByText(/copy it to the system clipboard.*system share sheet/)).toBeTruthy();
     expect(screen.getByText(/no longer has a configurable Redacted Mode/)).toBeTruthy();
     expect(screen.getByText(/keeps protected content out of Android Recents/)).toBeTruthy();
     expect(screen.getByText(/Secure Screen setting blocks screenshots/)).toBeTruthy();

@@ -3,7 +3,6 @@ import { MessageStateChanged } from '@core/models/messageState';
 import { MAX_SERVER_ORIGIN_INPUT_LENGTH } from '@core/config';
 import {
   AliasesRemovedPayload,
-  FaceTimeStatusPayload,
   GroupChangePayload,
   MessageDeletedPayload,
   MessageSendErrorPayload,
@@ -136,20 +135,6 @@ export function normalizeRealtimeEvent(
     case 'participant-removed':
     case 'participant-left': {
       const p = GroupChangePayload.safeParse(data);
-      return p.success ? { type: serverEventName, payload: p.data } : null;
-    }
-    case 'ft-call-status-changed':
-    case 'incoming-facetime': {
-      // New Gator payloads use uuid/status_id/is_audio. Older helper frames use
-      // call_uuid/call_status/is_sending_audio; normalize both before schema validation.
-      const raw = isRecord(data) ? data : {};
-      const candidate = {
-        ...raw,
-        uuid: raw.uuid ?? raw.call_uuid,
-        status_id: raw.status_id ?? raw.call_status,
-        is_audio: raw.is_audio ?? raw.is_sending_audio,
-      };
-      const p = FaceTimeStatusPayload.safeParse(candidate);
       return p.success ? { type: serverEventName, payload: p.data } : null;
     }
     case 'imessage-aliases-removed': {

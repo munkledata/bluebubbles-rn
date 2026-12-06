@@ -161,11 +161,7 @@ export default function StoragePrivacyScreen(): React.JSX.Element {
             Gator does not request this phone&apos;s own location for that map. When you explicitly
             open a web link or location, Android hands it to an external browser or maps app. That
             external provider may receive the URL or precise coordinates and, for a Find My
-            location, its displayed label. FaceTime actions appear only when your connected server
-            advertises a separately gated capability. Starting a call sends the address you entered
-            to that server; Gator does not save that address on the phone. A created FaceTime link
-            stays in screen memory unless you explicitly copy it to the system clipboard or open the
-            system share sheet.
+            location, its displayed label.
           </Text>
         </SettingsSection>
 

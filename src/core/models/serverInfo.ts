@@ -126,14 +126,6 @@ export const ServerInfo = z
      * absent/false on older servers, so global search remains local-only until support is explicit.
      */
     supports_message_search: z.boolean().nullish(),
-    /** Create one plain Apple FaceTime bearer link through its dedicated narrow command. */
-    supports_facetime_link_creation: z.boolean().nullish(),
-    /** Start one audio/video FaceTime call to one canonical address. */
-    supports_facetime_call_start: z.boolean().nullish(),
-    /** Answer one exact incoming FaceTime call through its dedicated narrow command. */
-    supports_facetime_call_answer: z.boolean().nullish(),
-    /** Leave one exact FaceTime call through its dedicated narrow command. */
-    supports_facetime_call_leave: z.boolean().nullish(),
     /**
      * The live state every iMessage feature depends on. App and server ship together, so there is
      * no flag per feature: a feature is offered when the fact it needs is true and the chat's own
@@ -200,10 +192,6 @@ export function serverSendCapabilityKey(info: ServerInfo | null | undefined): st
     imessageHelperLive(info),
     imessageFilesLive(info),
     imessageExtendedLive(info),
-    info.supports_facetime_link_creation === true,
-    info.supports_facetime_call_start === true,
-    info.supports_facetime_call_answer === true,
-    info.supports_facetime_call_leave === true,
   ]
     .map(Number)
     .join('');

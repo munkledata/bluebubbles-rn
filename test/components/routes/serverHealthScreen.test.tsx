@@ -384,7 +384,7 @@ describe('ServerHealthScreen — query-backed cards', () => {
     await renderScreen();
     expect(await screen.findByText('proj-x')).toBeTruthy();
     expect(screen.getByText('LEGACY PRIVATE API')).toBeTruthy();
-    expect(screen.getAllByText('Retired; narrow features are gated')).toHaveLength(2);
+    expect(screen.getAllByText('Retired; narrow features are gated')).toHaveLength(1);
     expect(screen.getByText('1.9.9')).toBeTruthy();
     expect(screen.getByText('Direct')).toBeTruthy();
     expect(screen.getByText('203.0.113.9')).toBeTruthy();
@@ -399,7 +399,7 @@ describe('ServerHealthScreen — query-backed cards', () => {
   it('presents retired broad helper transports without requesting helper status', async () => {
     await renderScreen();
 
-    expect(await screen.findAllByText('Retired; narrow features are gated')).toHaveLength(2);
+    expect(await screen.findAllByText('Retired; narrow features are gated')).toHaveLength(1);
     expect(screen.queryByText('Disabled')).toBeNull();
   });
 

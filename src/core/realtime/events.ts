@@ -98,17 +98,6 @@ export const MessageDeletedPayload = z
   })
   .loose();
 
-export const FaceTimeStatusPayload = z
-  .object({
-    uuid: z.string().nullish(),
-    address: z.string().nullish(), // caller display (number/email)
-    caller: z.string().nullish(), // legacy incoming-facetime caller
-    is_audio: z.boolean().nullish(),
-    handle: z.object({ address: z.string().nullish() }).loose().nullish(),
-    status_id: z.number().nullish(), // 4 = incoming, 6 = ended
-  })
-  .loose();
-
 /** One or more of the user's own iMessage addresses were deregistered. */
 export const AliasesRemovedPayload = z.object({ aliases: z.array(z.string()) }).loose();
 
@@ -175,8 +164,6 @@ export type NormalizedEvent =
   | { type: 'participant-added'; payload: z.infer<typeof GroupChangePayload> }
   | { type: 'participant-removed'; payload: z.infer<typeof GroupChangePayload> }
   | { type: 'participant-left'; payload: z.infer<typeof GroupChangePayload> }
-  | { type: 'ft-call-status-changed'; payload: z.infer<typeof FaceTimeStatusPayload> }
-  | { type: 'incoming-facetime'; payload: z.infer<typeof FaceTimeStatusPayload> }
   | { type: 'imessage-aliases-removed'; payload: z.infer<typeof AliasesRemovedPayload> }
   // The server forwards the helper's outgoing-send failure (Messages.app rejected the send).
   | { type: 'message-send-error'; payload: z.infer<typeof MessageSendErrorPayload> }
@@ -231,8 +218,6 @@ export type NotificationIntent =
   | { kind: 'message-withdraw'; chatGuid: string; messageGuid: string }
   /** Whole-chat cancellation remains reserved for read/dismiss semantics. */
   | { kind: 'cancel'; chatGuid: string }
-  /** Cleanup-only compatibility for a call notification posted by an older app build. */
-  | { kind: 'facetime-cancel'; uuid: string }
   /** One or more of the user's own iMessage aliases were deregistered server-side (F-6). */
   | { kind: 'alias-removed'; aliases: string[] }
   /** The RCS bridge dropped / auth expired — a status notice with no conversation message

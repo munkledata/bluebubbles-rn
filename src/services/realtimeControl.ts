@@ -73,7 +73,6 @@ import { expoDigestBackend } from './realtime/expoDigestBackend';
 import { GroupEventSideEffectSink } from './realtime/groupEventSideEffectSink';
 import { NotifyingEventSink } from './realtime/notifyingEventSink';
 import { TypingEventSink } from './realtime/typingEventSink';
-import { FaceTimeEventSink } from './realtime/faceTimeEventSink';
 import { ServerUrlEventSink } from './realtime/serverUrlEventSink';
 import { RcsAlertEventSink } from './realtime/rcsAlertEventSink';
 import { RcsProviderEpochEventSink } from './realtime/rcsProviderEpochEventSink';
@@ -620,173 +619,171 @@ function realtimeSink(db: ReadDb, accountGeneration: number): EventSink {
   realtimeSinkInstance ??= new RcsProviderEpochEventSink(
     new ServerUrlEventSink(
       new RcsAlertEventSink(
-        new FaceTimeEventSink(
-          new TypingEventSink(
-            new GroupEventSideEffectSink(
-              new NotifyingEventSink(
-                new DbEventSink(
-                  db,
-                  async (messageId, source, context) => {
-                    // The durable receipt itself can settle while a deliberately adopted download
-                    // continues. Retain only the provider identity from that receipt, and latch its
-                    // first revocation so an A -> B -> A re-pair cannot reopen native/network work.
-                    // A killed-app push lends its server-confirmed pairing only while its sink chain
-                    // runs, and this hook fires inside that chain. Remember that pairing now: after
-                    // the loan ends, missing live info means unknown, not changed, so the download
-                    // keeps it until live info shows a different pairing.
-                    const admittedInfo = source === 'fcm' ? realtimeRcsProviderInfo() : null;
-                    const admittedEpoch = currentRcsProviderEpoch(admittedInfo);
-                    let providerRevoked = false;
-                    const providerIsCurrent = (): boolean => {
-                      if (providerRevoked) return false;
-                      const current =
-                        (admittedEpoch !== null && realtimeRcsProviderInfo() == null) ||
-                        (context?.isProviderCurrent?.() ?? true);
-                      if (!current) providerRevoked = true;
-                      return current;
-                    };
-                    if (source === 'fcm' && context) {
-                      if (context.generation !== accountGeneration) return;
-                      const adoption = adoptRealtimeHeadlessEffect(
-                        accountGeneration,
-                        `auto-download:${messageId}`,
-                        async (lifetime) => {
-                          const effectIsCurrent = (): boolean =>
-                            lifetime.isCurrent() && !realtimeIntakeLocked() && providerIsCurrent();
-                          if (!effectIsCurrent()) return;
-                          const outcome = await autoDownloadMessageAttachmentsForRealtimeEvent(
-                            db,
-                            messageId,
-                            accountGeneration,
-                            {
-                              isEffectCurrent: effectIsCurrent,
-                              // expo-media-library exposes no abort signal. Keep a killed-process
-                              // owner strictly bounded by persisting only the app-cache copy.
-                              allowExternalMediaSave: false,
-                              downloadOwner: {
-                                // A killed process has no foreground session to hold the pairing.
-                                acceptsRcsAttachment: (attachmentGuid) =>
-                                  isCurrentRcsAttachmentGuid(
-                                    realtimeRcsProviderInfo() ?? admittedInfo,
-                                    attachmentGuid,
-                                  ),
-                                // Nobody sees a background failure. Leave no failed mark, so the
-                                // chat fetches the photo by itself once it is opened.
-                                quietFailure: true,
-                              },
-                            },
-                          );
-                          if (effectIsCurrent()) presentAutoDownloadOutcome(outcome);
-                        },
-                      );
-                      if (adoption.status === 'adopted') {
-                        await adoption.task;
-                        return;
-                      }
-                      // A matching callback exists but has expired/revoked. Never escape its bound by
-                      // capturing a fresh detached lease; a later foreground/manual path can fetch.
-                      if (adoption.status === 'rejected') return;
-                      // The collection can already have closed and disappeared before this late DB
-                      // continuation reaches adoption. Recheck its originating callback authority
-                      // before the ordinary detached fallback captures a fresh account lease.
-                      if (!context.isCurrent()) return;
-                    }
-                    const lease = captureRealtimeDeliveryLease();
-                    const effectIsCurrent = (): boolean =>
-                      lease.isCurrent() &&
-                      lease.generation === accountGeneration &&
-                      providerIsCurrent();
-                    if (!effectIsCurrent()) return;
-                    const outcome = await autoDownloadMessageAttachmentsForRealtimeEvent(
-                      db,
-                      messageId,
-                      accountGeneration,
-                      { isEffectCurrent: effectIsCurrent },
-                    );
-                    if (effectIsCurrent()) presentAutoDownloadOutcome(outcome);
-                  },
-                  async (context) => {
-                    if (!context?.isCurrent()) return;
-                    const attachmentCacheScope = createAttachmentCacheAccountScope(context);
-                    await attachmentCacheCoordinator.retireInactiveEntries(db, {
-                      scope: attachmentCacheScope,
-                    });
-                    await attachmentCacheCoordinator.drainDueRetirements(db, {
-                      scope: attachmentCacheScope,
-                    });
-                  },
-                  (chatGuid, context, reason) =>
-                    // An applied live restore needs only the message-state catch-up, and no event
-                    // waits on it (review M111); missing data repairs its chat or the account.
-                    reason === 'restored-message'
-                      ? requestRealtimeRecovery(db, { kind: 'sync-deletions' }, context)
-                      : requestRealtimeRecovery(
-                          db,
-                          chatGuid ? { kind: 'sync-chat', chatGuid } : { kind: 'sync-account' },
-                          context,
-                          true,
-                        ),
-                  () => realtimeRcsProviderInfo(),
-                ),
+        new TypingEventSink(
+          new GroupEventSideEffectSink(
+            new NotifyingEventSink(
+              new DbEventSink(
                 db,
-                buildMessageIntents,
-                async (intent, context) => {
-                  if (context && !context.isCurrent()) return;
-                  // Honor the global "Message Notifications" toggle (message-kind only; calls/reminders
-                  // still post), and "Reaction notifications" for a tapback line. Gated here (not in
-                  // the pure buildMessageIntents) so the Node tests don't pull the kv-backed store —
-                  // and the DB is still written regardless.
-                  if (
-                    intent.kind === 'message' &&
-                    !(await prepareMessageNotificationSettings(context))
-                  ) {
-                    return;
-                  }
-                  const featureSettings = useFeatureSettingsStore.getState();
-                  if (
-                    intent.kind === 'message' &&
-                    !shouldPresentMessageNotification(featureSettings, intent.tapback === true)
-                  ) {
-                    return;
-                  }
-                  // "Filter Unknown Senders": a chat with no contact-matched participant notifies
-                  // silently (DB/badge only) when the filter is on — parity with the old app's muted
-                  // unknown-sender notifications. Same gating layer as the toggle above.
-                  if (
-                    intent.kind === 'message' &&
-                    useFeatureSettingsStore.getState().filterUnknownSenders
-                  ) {
-                    // Fail OPEN: if the known-sender lookup rejects (a DB read hiccup), still post the
-                    // notification rather than silently swallowing it as an unhandled rejection — a
-                    // dropped alert is worse than an occasional unfiltered one. The DB row is already
-                    // written regardless (this gate only decides whether to raise the notification).
-                    let knownSender = true;
-                    try {
-                      knownSender = await chatHasKnownSender(db, intent.chatGuid);
-                    } catch (e) {
-                      logger.warn('[notify] known-sender check failed — notifying anyway', e);
+                async (messageId, source, context) => {
+                  // The durable receipt itself can settle while a deliberately adopted download
+                  // continues. Retain only the provider identity from that receipt, and latch its
+                  // first revocation so an A -> B -> A re-pair cannot reopen native/network work.
+                  // A killed-app push lends its server-confirmed pairing only while its sink chain
+                  // runs, and this hook fires inside that chain. Remember that pairing now: after
+                  // the loan ends, missing live info means unknown, not changed, so the download
+                  // keeps it until live info shows a different pairing.
+                  const admittedInfo = source === 'fcm' ? realtimeRcsProviderInfo() : null;
+                  const admittedEpoch = currentRcsProviderEpoch(admittedInfo);
+                  let providerRevoked = false;
+                  const providerIsCurrent = (): boolean => {
+                    if (providerRevoked) return false;
+                    const current =
+                      (admittedEpoch !== null && realtimeRcsProviderInfo() == null) ||
+                      (context?.isProviderCurrent?.() ?? true);
+                    if (!current) providerRevoked = true;
+                    return current;
+                  };
+                  if (source === 'fcm' && context) {
+                    if (context.generation !== accountGeneration) return;
+                    const adoption = adoptRealtimeHeadlessEffect(
+                      accountGeneration,
+                      `auto-download:${messageId}`,
+                      async (lifetime) => {
+                        const effectIsCurrent = (): boolean =>
+                          lifetime.isCurrent() && !realtimeIntakeLocked() && providerIsCurrent();
+                        if (!effectIsCurrent()) return;
+                        const outcome = await autoDownloadMessageAttachmentsForRealtimeEvent(
+                          db,
+                          messageId,
+                          accountGeneration,
+                          {
+                            isEffectCurrent: effectIsCurrent,
+                            // expo-media-library exposes no abort signal. Keep a killed-process
+                            // owner strictly bounded by persisting only the app-cache copy.
+                            allowExternalMediaSave: false,
+                            downloadOwner: {
+                              // A killed process has no foreground session to hold the pairing.
+                              acceptsRcsAttachment: (attachmentGuid) =>
+                                isCurrentRcsAttachmentGuid(
+                                  realtimeRcsProviderInfo() ?? admittedInfo,
+                                  attachmentGuid,
+                                ),
+                              // Nobody sees a background failure. Leave no failed mark, so the
+                              // chat fetches the photo by itself once it is opened.
+                              quietFailure: true,
+                            },
+                          },
+                        );
+                        if (effectIsCurrent()) presentAutoDownloadOutcome(outcome);
+                      },
+                    );
+                    if (adoption.status === 'adopted') {
+                      await adoption.task;
+                      return;
                     }
-                    if (!knownSender) return;
-                    if (context && !context.isCurrent()) return;
-                    await postNotificationSafely(intent, context);
-                    return;
+                    // A matching callback exists but has expired/revoked. Never escape its bound by
+                    // capturing a fresh detached lease; a later foreground/manual path can fetch.
+                    if (adoption.status === 'rejected') return;
+                    // The collection can already have closed and disappeared before this late DB
+                    // continuation reaches adoption. Recheck its originating callback authority
+                    // before the ordinary detached fallback captures a fresh account lease.
+                    if (!context.isCurrent()) return;
                   }
-                  await postNotificationSafely(intent, context);
+                  const lease = captureRealtimeDeliveryLease();
+                  const effectIsCurrent = (): boolean =>
+                    lease.isCurrent() &&
+                    lease.generation === accountGeneration &&
+                    providerIsCurrent();
+                  if (!effectIsCurrent()) return;
+                  const outcome = await autoDownloadMessageAttachmentsForRealtimeEvent(
+                    db,
+                    messageId,
+                    accountGeneration,
+                    { isEffectCurrent: effectIsCurrent },
+                  );
+                  if (effectIsCurrent()) presentAutoDownloadOutcome(outcome);
                 },
+                async (context) => {
+                  if (!context?.isCurrent()) return;
+                  const attachmentCacheScope = createAttachmentCacheAccountScope(context);
+                  await attachmentCacheCoordinator.retireInactiveEntries(db, {
+                    scope: attachmentCacheScope,
+                  });
+                  await attachmentCacheCoordinator.drainDueRetirements(db, {
+                    scope: attachmentCacheScope,
+                  });
+                },
+                (chatGuid, context, reason) =>
+                  // An applied live restore needs only the message-state catch-up, and no event
+                  // waits on it (review M111); missing data repairs its chat or the account.
+                  reason === 'restored-message'
+                    ? requestRealtimeRecovery(db, { kind: 'sync-deletions' }, context)
+                    : requestRealtimeRecovery(
+                        db,
+                        chatGuid ? { kind: 'sync-chat', chatGuid } : { kind: 'sync-account' },
+                        context,
+                        true,
+                      ),
+                () => realtimeRcsProviderInfo(),
               ),
-              // Chat-background changed/removed group event → refetch the synced wallpaper. Injected
-              // (not run inside DbEventSink) because it's a network + DB side effect. Change-detects
-              // internally, so calling it on ingestion — before the channel visibly syncs — is safe.
-              // Wallpaper transfer outlives the durable-event attempt. The dedicated entry point
-              // captures a fresh account lease and pins either the connected foreground transport or
-              // the authorized durable tuple used by a killed-process FCM wake.
-              (guid, accountGeneration) =>
-                ensureSyncedBackgroundForRealtimeEvent(db, guid, accountGeneration),
-              async (messageGuid, chatGuid) =>
-                (await getChatGuidByMessageGuid(db, messageGuid)) === chatGuid,
+              db,
+              buildMessageIntents,
+              async (intent, context) => {
+                if (context && !context.isCurrent()) return;
+                // Honor the global "Message Notifications" toggle (message-kind only; calls/reminders
+                // still post), and "Reaction notifications" for a tapback line. Gated here (not in
+                // the pure buildMessageIntents) so the Node tests don't pull the kv-backed store —
+                // and the DB is still written regardless.
+                if (
+                  intent.kind === 'message' &&
+                  !(await prepareMessageNotificationSettings(context))
+                ) {
+                  return;
+                }
+                const featureSettings = useFeatureSettingsStore.getState();
+                if (
+                  intent.kind === 'message' &&
+                  !shouldPresentMessageNotification(featureSettings, intent.tapback === true)
+                ) {
+                  return;
+                }
+                // "Filter Unknown Senders": a chat with no contact-matched participant notifies
+                // silently (DB/badge only) when the filter is on — parity with the old app's muted
+                // unknown-sender notifications. Same gating layer as the toggle above.
+                if (
+                  intent.kind === 'message' &&
+                  useFeatureSettingsStore.getState().filterUnknownSenders
+                ) {
+                  // Fail OPEN: if the known-sender lookup rejects (a DB read hiccup), still post the
+                  // notification rather than silently swallowing it as an unhandled rejection — a
+                  // dropped alert is worse than an occasional unfiltered one. The DB row is already
+                  // written regardless (this gate only decides whether to raise the notification).
+                  let knownSender = true;
+                  try {
+                    knownSender = await chatHasKnownSender(db, intent.chatGuid);
+                  } catch (e) {
+                    logger.warn('[notify] known-sender check failed — notifying anyway', e);
+                  }
+                  if (!knownSender) return;
+                  if (context && !context.isCurrent()) return;
+                  await postNotificationSafely(intent, context);
+                  return;
+                }
+                await postNotificationSafely(intent, context);
+              },
             ),
-            (chatGuid, display) => useTypingStore.getState().setTyping(chatGuid, display),
+            // Chat-background changed/removed group event → refetch the synced wallpaper. Injected
+            // (not run inside DbEventSink) because it's a network + DB side effect. Change-detects
+            // internally, so calling it on ingestion — before the channel visibly syncs — is safe.
+            // Wallpaper transfer outlives the durable-event attempt. The dedicated entry point
+            // captures a fresh account lease and pins either the connected foreground transport or
+            // the authorized durable tuple used by a killed-process FCM wake.
+            (guid, accountGeneration) =>
+              ensureSyncedBackgroundForRealtimeEvent(db, guid, accountGeneration),
+            async (messageGuid, chatGuid) =>
+              (await getChatGuidByMessageGuid(db, messageGuid)) === chatGuid,
           ),
+          (chatGuid, display) => useTypingStore.getState().setTyping(chatGuid, display),
         ),
         (alertType) => useRcsHealthStore.getState().setAlert(alertType),
       ),

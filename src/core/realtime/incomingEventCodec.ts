@@ -386,25 +386,6 @@ function identityDescriptor(
           }
         : bestEffortIdentity(event, metadata, recoveryFor(event));
     }
-    case 'ft-call-status-changed': {
-      const uuid = nonEmptyString(event.payload.uuid);
-      const status = event.payload.status_id;
-      if (!uuid || status == null) throw new IncomingEventCodecError('missing-identity');
-      return {
-        value: ['facetime-status', uuid, status],
-        quality: 'exact',
-        recovery: { kind: 'none' },
-      };
-    }
-    case 'incoming-facetime': {
-      const uuid = nonEmptyString(event.payload.uuid);
-      if (!uuid) throw new IncomingEventCodecError('missing-identity');
-      return {
-        value: ['incoming-facetime', uuid],
-        quality: 'exact',
-        recovery: { kind: 'none' },
-      };
-    }
     case 'typing-indicator':
     case 'chat-read-status-changed':
     case 'imessage-aliases-removed':
@@ -510,12 +491,6 @@ function orderingDescriptor(
         value: ['group', groupMutationId(event.payload) ?? occurrenceId(metadata)],
       };
     }
-    case 'ft-call-status-changed':
-    case 'incoming-facetime': {
-      const uuid = nonEmptyString(event.payload.uuid);
-      if (!uuid) throw new IncomingEventCodecError('missing-identity');
-      return { domain: 'facetime', value: ['facetime', uuid] };
-    }
     case 'imessage-aliases-removed':
       return { domain: 'aliases', value: ['imessage-aliases'] };
     case 'message-send-error': {
@@ -541,10 +516,6 @@ function ttlMs(event: NormalizedEvent): number {
     case 'chat-read-status-changed':
       // These payloads carry no durable boundary/version; do not replay them after first backoff.
       return 15_000;
-    case 'incoming-facetime':
-      return 90_000;
-    case 'ft-call-status-changed':
-      return 10 * 60_000;
     case 'rcs-alert':
     case 'test-notification':
       return 5 * 60_000;

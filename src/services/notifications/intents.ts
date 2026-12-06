@@ -283,15 +283,6 @@ export async function buildMessageIntents(
       // full/unknown/read/deleted/muted rows are removed and never resurrected from this envelope.
       return [{ kind: 'message-withdraw', chatGuid, messageGuid: m.guid }];
     }
-    case 'incoming-facetime':
-      return [];
-    case 'ft-call-status-changed': {
-      const { uuid, status_id: status } = event.payload;
-      if (!uuid) return [];
-      // Cleanup-only compatibility for a ringing notification left by an older build.
-      if (status === 6) return [{ kind: 'facetime-cancel', uuid }];
-      return [];
-    }
     case 'imessage-aliases-removed': {
       // The user's own iMessage alias(es) were deregistered — surface it (parity with the
       // Flutter "deregistered" toast) instead of silently dropping the event.
