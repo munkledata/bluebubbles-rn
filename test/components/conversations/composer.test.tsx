@@ -72,10 +72,12 @@ jest.mock('@ui/conversations/AttachmentTray', () => {
       onPick,
       onPickFiles,
       onAddSubject,
+      onFormat,
     }: {
       onPick: (i: unknown) => void;
       onPickFiles: () => void;
       onAddSubject?: () => void;
+      onFormat?: () => void;
     }) =>
       React.createElement(
         React.Fragment,
@@ -87,6 +89,7 @@ jest.mock('@ui/conversations/AttachmentTray', () => {
         }),
         btn('tray-files', () => onPickFiles()),
         onAddSubject ? btn('tray-add-subject', () => onAddSubject()) : null,
+        onFormat ? btn('tray-format', () => onFormat()) : null,
       ),
   };
 });
@@ -647,9 +650,19 @@ describe('Composer — formatted messages', () => {
 
   it('formats the whole message when nothing is selected, and shows the style in the field', async () => {
     const onSendFormatted = jest.fn(() => true);
-    await renderWithTheme(<Composer onSend={jest.fn()} onSendFormatted={onSendFormatted} />);
+    await renderWithTheme(
+      <Composer
+        onSend={jest.fn()}
+        onSendFormatted={onSendFormatted}
+        onSendAttachments={jest.fn()}
+      />,
+    );
 
+    // Hidden until wanted: typing alone does not show the row.
     await fireEvent.changeText(input(), 'Hello world');
+    expect(screen.queryByTestId('formatting-toolbar')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Open attachment options'));
+    await fireEvent.press(await screen.findByLabelText('tray-format'));
     const bold = await screen.findByLabelText('Bold');
     expect(bold.props.accessibilityState.disabled).toBe(false);
     await fireEvent.press(bold);
@@ -670,6 +683,15 @@ describe('Composer — formatted messages', () => {
     expect(onSendFormatted).toHaveBeenCalledWith('Hello world', [
       { start: 0, length: 11, styles: ['italic'] },
     ]);
+    // Sending closes the row; the next draft starts without it.
+    await waitFor(() => expect(input().props.value).toBe(''));
+    await fireEvent.changeText(input(), 'Next');
+    expect(screen.queryByTestId('formatting-toolbar')).toBeNull();
+    // A selection brings it back without the menu.
+    await fireEvent(input(), 'selectionChange', {
+      nativeEvent: { selection: { start: 0, end: 4 } },
+    });
+    expect(await screen.findByTestId('formatting-toolbar')).toBeTruthy();
   });
 
   it('says a reply goes out as plain text when the draft is formatted', async () => {

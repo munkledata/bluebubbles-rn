@@ -297,6 +297,7 @@ export const Composer = React.memo(function Composer({
   const chip = withAlpha(theme.color.background, 0.62);
   const bubble = translucent ? [styles.ctrlBubble, { backgroundColor: chip }] : null;
   const [trayOpen, setTrayOpen] = useState(false);
+  const [formatOpen, setFormatOpen] = useState(false);
   // Files being copied into the app after the system picker closed; a large video takes seconds.
   const [preparingFiles, setPreparingFiles] = useState(0);
   // One opening owns an immutable draft snapshot; only its explicit confirmation can commit.
@@ -684,6 +685,11 @@ export const Composer = React.memo(function Composer({
   ]);
   const currentTextRef = useRef(text);
   currentTextRef.current = text;
+  const draftEmpty = text.length === 0;
+  useEffect(() => {
+    // A sent or cleared draft closes the row again.
+    if (draftEmpty) setFormatOpen(false);
+  }, [draftEmpty]);
   const [selection, setSelection] = useState<TextSelection>({
     start: text.length,
     end: text.length,
@@ -844,15 +850,19 @@ export const Composer = React.memo(function Composer({
     !isEditing &&
     mentions.length === 0 &&
     textFormatting.length === 0;
-  const formattingControlsVisible =
+  const formattingOffered =
     !!onSendFormatted &&
     !subjectOpen &&
     active &&
     !isEditing &&
     !replyTo &&
     pending.length === 0 &&
-    mentions.length === 0 &&
-    text.length > 0;
+    mentions.length === 0;
+  // Hidden until wanted: shown for a selection, a styled draft, or after "Format" in the + menu.
+  const formattingControlsVisible =
+    formattingOffered &&
+    text.length > 0 &&
+    (formatOpen || selection.start !== selection.end || textFormatting.length > 0);
   // With nothing selected a style button acts on the whole message.
   const formatTarget: TextSelection =
     selection.start !== selection.end ? selection : { start: 0, end: text.length };
@@ -1401,6 +1411,15 @@ export const Composer = React.memo(function Composer({
               ? () => {
                   setTrayOpen(false);
                   setSubjectDraft('');
+                }
+              : undefined
+          }
+          onFormat={
+            formattingOffered
+              ? () => {
+                  setTrayOpen(false);
+                  setFormatOpen((open) => !open);
+                  inputRef.current?.focus();
                 }
               : undefined
           }

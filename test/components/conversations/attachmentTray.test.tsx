@@ -636,6 +636,27 @@ describe('AttachmentTray — subject button (FP-006, capability-gated)', () => {
     });
     expect(screen.queryByLabelText('Add subject')).toBeNull();
   });
+
+  it('offers Format only when the composer passes it', async () => {
+    const onFormat = jest.fn();
+    const view = await renderWithTheme(
+      <AttachmentTray
+        onPick={jest.fn()}
+        onPickFiles={jest.fn()}
+        onFormat={onFormat}
+        mediaEnabled={false}
+      />,
+    );
+    await fireEvent.press(screen.getByLabelText('Text formatting'));
+    expect(onFormat).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      view.rerender(
+        <AttachmentTray onPick={jest.fn()} onPickFiles={jest.fn()} mediaEnabled={false} />,
+      );
+    });
+    expect(screen.queryByLabelText('Text formatting')).toBeNull();
+  });
 });
 
 describe('AttachmentTray — camera capture', () => {
